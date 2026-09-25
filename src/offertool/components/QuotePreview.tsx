@@ -220,7 +220,7 @@ export const QuotePreview: React.FC<QuotePreviewProps> = ({
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead>
-                <tr className="border-b-2 border-slate-900 text-white">
+                <tr className="border-b-2 border-slate-900 text-slate-900">
                   <th className="py-3 px-3 font-semibold">Dienst / Onderdeel</th>
                   <th className="py-3 px-3 font-semibold">Omschrijving & Scope</th>
                   <th className="py-3 px-3 font-semibold text-center">Aantal</th>
@@ -256,14 +256,17 @@ export const QuotePreview: React.FC<QuotePreviewProps> = ({
                                 </span>
                               )}
                             </td>
-                            <td className="py-3 px-3 text-slate-500 align-top">
-                              <p className="text-[#1e293b]">{item.shortDescription}</p>
+                            <td className="py-3 px-3 text-slate-600 align-top">
+                              {item.shortDescription && (
+                                <p className="text-[#1e293b] font-medium leading-relaxed mb-1.5">{item.shortDescription}</p>
+                              )}
                               {item.detailedScope && item.detailedScope.length > 0 && (
-                                <div className="mt-1 flex flex-wrap gap-1">
-                                  {item.detailedScope.slice(0, 2).map((sc, si) => (
-                                    <span key={si} className="text-[10px] text-slate-500 bg-white border border-slate-200 px-1.5 py-0.5 rounded">
-                                      ✓ {sc}
-                                    </span>
+                                <div className="space-y-1">
+                                  {item.detailedScope.filter(Boolean).map((sc, si) => (
+                                    <div key={si} className="flex items-start gap-1.5 text-[11px] text-slate-700 leading-snug">
+                                      <Check className="w-3 h-3 text-emerald-600 shrink-0 mt-0.5" />
+                                      <span>{sc}</span>
+                                    </div>
                                   ))}
                                 </div>
                               )}
@@ -305,7 +308,7 @@ export const QuotePreview: React.FC<QuotePreviewProps> = ({
 
             {monthlySubtotal > 0 && (
               <div className="p-4 rounded-lg bg-slate-50 border border-slate-200 text-xs space-y-1.5">
-                <span className="font-semibold text-white block text-[11px]">
+                <span className="font-semibold text-slate-900 block text-[11px]">
                   Maandelijks Hosting & Onderhoudscontract:
                 </span>
                 <p className="text-[#1e293b] leading-relaxed font-medium">
@@ -392,7 +395,7 @@ export const QuotePreview: React.FC<QuotePreviewProps> = ({
                     style={{ backgroundColor: cat.color || '#7b68ee' }} 
                   />
                   <h4 className="text-sm font-semibold text-[#1e293b]">
-                    {cleanCategoryName(cat.name)} <span className="text-xs font-semibold text-slate-500">({cat.badge})</span>
+                    {cleanCategoryName(cat.name)}
                   </h4>
                 </div>
 
@@ -437,7 +440,7 @@ export const QuotePreview: React.FC<QuotePreviewProps> = ({
                 <p className="text-slate-500 leading-relaxed">{phase.description}</p>
                 <div className="pt-2 border-t border-slate-200 space-y-1">
                   {phase.deliverables.map((d, i) => (
-                    <p key={i} className="text-[11px] text-[#1e293b] font-medium">✓ {d}</p>
+                    <p key={i} className="text-[11px] text-[#1e293b] font-medium flex items-center gap-1.5"><Check className="w-3 h-3 text-emerald-600 shrink-0" /> <span>{d}</span></p>
                   ))}
                 </div>
               </div>
@@ -515,7 +518,7 @@ export const QuotePreview: React.FC<QuotePreviewProps> = ({
                         />
                       </div>
                     ) : (
-                      <div className="h-14 bg-white px-4 rounded-md border border-emerald-200 flex items-center font-serif italic text-lg text-white">
+                      <div className="h-14 bg-white px-4 rounded-md border border-emerald-200 flex items-center font-serif italic text-lg text-slate-900">
                         {quote.digitalSignature.signedBy}
                       </div>
                     )}
