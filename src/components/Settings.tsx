@@ -26,6 +26,7 @@ const SETTINGS_TABS = [
   { id: 'notifications', label: 'Meldingen', icon: Bell },
   { id: 'security', label: 'Beveiliging', icon: Lock },
   { id: 'emails', label: 'E-mail Sjablonen', icon: Mail },
+  { id: 'timelines', label: 'Tijdlijn Sjablonen', icon: Layers },
 ];
 
 export const Settings = ({ viewMode = 'agency' }: { viewMode?: 'agency' | 'client' }) => {
