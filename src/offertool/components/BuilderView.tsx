@@ -360,7 +360,7 @@ export const BuilderView: React.FC<BuilderViewProps> = ({
                                 {(item.billingType === 'monthly' || item.billingType === 'yearly') && (
                                   <select
                                     value={item.billingType}
-                                    onChange={(e) => handleUpdateItemField(item.id, 'billingType', e.target.value as any)}
+                                    onChange={(e) => handleUpdateItem(item.id, { billingType: e.target.value as any })}
                                     className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 shrink-0 focus:outline-none focus:ring-1 focus:ring-amber-500 cursor-pointer appearance-none"
                                   >
                                     <option value="monthly">Maandelijks</option>
