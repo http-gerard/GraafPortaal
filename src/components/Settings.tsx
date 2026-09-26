@@ -48,7 +48,7 @@ export const Settings = ({ viewMode = 'agency' }: { viewMode?: 'agency' | 'clien
   };
 
   const [templates, setTemplates] = React.useState(defaultTemplates);
-  const [activeEmailTab, setActiveEmailTab] = React.useState(\'quote_invite\');
+  const [activeEmailTab, setActiveEmailTab] = React.useState('quote_invite');
 
   // Timeline Templates State
   const defaultTimelineTemplates = {
