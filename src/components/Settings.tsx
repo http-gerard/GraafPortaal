@@ -335,9 +335,7 @@ export const Settings = ({ viewMode = 'agency' }: { viewMode?: 'agency' | 'clien
 
               {tlSyncMsg && (
                 <div className="mb-4 p-3 rounded-xl bg-[#7b68ee]/10 border border-[#7b68ee]/20 text-xs font-bold text-slate-800 flex items-center gap-2">
-                  <CheckCircle2,
-  Layers,
-  Trash2 size={16} className="text-[#7b68ee]" />
+                  <CheckCircle2 size={16} className="text-[#7b68ee]" />
                   <span>{tlSyncMsg}</span>
                 </div>
               )}
