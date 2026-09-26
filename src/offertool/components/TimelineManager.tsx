@@ -12,13 +12,40 @@ export const TimelineManager: React.FC<TimelineManagerProps> = ({
   onUpdateQuote
 }) => {
   
+
+  const [savedTemplates, setSavedTemplates] = React.useState<any>(null);
+
+  React.useEffect(() => {
+    fetch('/api/settings')
+      .then(res => res.json())
+      .then(data => {
+        if (data.settings?.graaf_timeline_templates) {
+          setSavedTemplates(data.settings.graaf_timeline_templates);
+        }
+      })
+      .catch(console.error);
+  }, []);
+
   const handleApplyTemplate = (e: React.ChangeEvent<HTMLSelectElement>) => {
+
     const templateType = e.target.value;
     if (!templateType) return; // 'kiezen...' option
 
     let newPhases: TimelinePhase[] = [];
     
-    if (templateType === 'website') {
+if (templateType === 'empty') {
+      newPhases = Array.from({ length: 4 }).map((_, i) => ({
+        id: `phase-${Date.now()}-${i}`,
+        phaseNumber: i + 1,
+        title: `Fase ${i + 1}`,
+        duration: '',
+        description: '',
+        deliverables: []
+      }));
+    } else if (savedTemplates && savedTemplates[templateType]) {
+      // Use dynamically loaded templates from settings
+      newPhases = savedTemplates[templateType].map((p: any) => ({ ...p, id: `p-${Date.now()}-${Math.random()}` }));
+    } else if (templateType === 'website') {
       newPhases = [
         { id: `p-${Date.now()}-1`, phaseNumber: 1, title: 'Discovery & Design', duration: 'Week 1 - 2', description: 'Onderzoek, wireframing en het opmaken van het visuele design.', deliverables: ['Sitemap', 'Wireframes', 'Design Mockups'] },
         { id: `p-${Date.now()}-2`, phaseNumber: 2, title: 'Development', duration: 'Week 3 - 5', description: 'Programmeren van de website en koppelen van CMS.', deliverables: ['Testlink', 'CMS Oplevering'] },
