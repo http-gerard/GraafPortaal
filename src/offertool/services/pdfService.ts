@@ -29,6 +29,10 @@ export const generatePdfDocument = async (quote: QuoteData): Promise<void> => {
   const lightBg = [248, 250, 252]; // #F8FAFC
   const borderGray = [226, 232, 240]; // #E2E8F0
 
+  const repName = quote.salesRepresentative?.name || 'Warre Geerts';
+  const repTitle = quote.salesRepresentative?.role || 'Co-Founder';
+  const repEmail = quote.salesRepresentative?.email || 'warre@studio-graaf.be';
+
   // Running Header
   const renderHeader = (isFirstPage: boolean) => {
     // Top decorative brand bar
@@ -58,7 +62,7 @@ export const generatePdfDocument = async (quote: QuoteData): Promise<void> => {
     doc.setTextColor(100, 116, 139);
     doc.text('BTW: BE 1035.446.987', pageWidth - margin, 14.2, { align: 'right' });
     doc.text('Maaiwanters 10, 2230 Herselt', pageWidth - margin, 17.7, { align: 'right' });
-    doc.text('warre@studio-graaf.be • www.studio-graaf.be', pageWidth - margin, 21.2, { align: 'right' });
+    doc.text(`${repEmail} • www.studio-graaf.be`, pageWidth - margin, 21.2, { align: 'right' });
 
     // Subtle header divider line
     doc.setDrawColor(226, 232, 240);
@@ -91,7 +95,7 @@ export const generatePdfDocument = async (quote: QuoteData): Promise<void> => {
   // (Removed hero OFFERTEVOORSTEL header per request)
   // ----------------------------------------------------
   const cardWidth = (pageWidth - (margin * 2) - 8) / 2;
-  const cardHeight = 32;
+  const cardHeight = 35;
 
   // Left Card: Client
   doc.setFillColor(248, 250, 252);
@@ -107,14 +111,20 @@ export const generatePdfDocument = async (quote: QuoteData): Promise<void> => {
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(10);
   doc.setTextColor(24, 26, 32);
-  doc.text(quote.client.companyName, margin + 4.5, currentY + 11);
+  doc.text(quote.client.companyName || 'Klant', margin + 4.5, currentY + 11);
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(7.5);
   doc.setTextColor(71, 85, 105);
-  doc.text(`T.a.v. ${quote.client.contactPerson}${quote.client.jobTitle ? ` (${quote.client.jobTitle})` : ''}`, margin + 4.5, currentY + 16);
-  doc.text(`${quote.client.address}, ${quote.client.postalCode} ${quote.client.city}`, margin + 4.5, currentY + 20.5);
-  doc.text(`BTW: ${quote.client.vatNumber || 'Niet opgegeven'} • ${quote.client.email}`, margin + 4.5, currentY + 25);
+  doc.text(`T.a.v. ${quote.client.contactPerson || ''}${quote.client.jobTitle ? ` (${quote.client.jobTitle})` : ''}`, margin + 4.5, currentY + 16);
+  const addressLine = [quote.client.address, `${quote.client.postalCode || ''} ${quote.client.city || ''}`.trim()].filter(Boolean).join(', ');
+  doc.text(addressLine || '', margin + 4.5, currentY + 20.5);
+  doc.text(`BTW: ${quote.client.vatNumber || 'Niet opgegeven'}${quote.client.email ? ` • ${quote.client.email}` : ''}`, margin + 4.5, currentY + 25);
+  if (quote.projectName) {
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(24, 26, 32);
+    doc.text(`Project: ${quote.projectName}`, margin + 4.5, currentY + 30);
+  }
 
   // Right Card: Quote Details
   const rightCardX = margin + cardWidth + 8;
@@ -133,22 +143,22 @@ export const generatePdfDocument = async (quote: QuoteData): Promise<void> => {
   doc.setTextColor(24, 26, 32);
   doc.text('Offertenummer:', rightCardX + 4.5, currentY + 11);
   doc.setFont('helvetica', 'normal');
-  doc.text(quote.quoteNumber, rightCardX + 32, currentY + 11);
+  doc.text(quote.quoteNumber || '', rightCardX + 32, currentY + 11);
 
   doc.setFont('helvetica', 'bold');
   doc.text('Offertedatum:', rightCardX + 4.5, currentY + 16);
   doc.setFont('helvetica', 'normal');
-  doc.text(quote.createdAt, rightCardX + 32, currentY + 16);
+  doc.text(quote.createdAt || '', rightCardX + 32, currentY + 16);
 
   doc.setFont('helvetica', 'bold');
   doc.text('Geldig tot:', rightCardX + 4.5, currentY + 20.5);
   doc.setFont('helvetica', 'normal');
-  doc.text(quote.validUntil, rightCardX + 32, currentY + 20.5);
+  doc.text(quote.validUntil || '', rightCardX + 32, currentY + 20.5);
 
   doc.setFont('helvetica', 'bold');
   doc.text('Contactpersoon:', rightCardX + 4.5, currentY + 25);
   doc.setFont('helvetica', 'normal');
-  doc.text('Warre Geerts (Co-Founder)', rightCardX + 32, currentY + 25);
+  doc.text(`${repName}${repTitle ? ` (${repTitle})` : ''}`, rightCardX + 32, currentY + 25);
 
   currentY += cardHeight + 8;
 
@@ -196,7 +206,11 @@ export const generatePdfDocument = async (quote: QuoteData): Promise<void> => {
       const itemPrice = Number(item.price) || 0;
       const itemQty = Number(item.quantity) || 1;
       const lineTotal = itemPrice * itemQty;
-      const typeLabel = item.billingType === 'monthly' ? '/ mnd' : 'eenmalig';
+      const typeLabel = item.billingType === 'monthly'
+        ? '/ mnd'
+        : item.billingType === 'yearly'
+          ? '/ jaar'
+          : 'eenmalig';
 
       const formattedScope = item.detailedScope && item.detailedScope.length > 0
         ? item.detailedScope
@@ -210,8 +224,14 @@ export const generatePdfDocument = async (quote: QuoteData): Promise<void> => {
         ? `${desc}\n\n${formattedScope}`
         : (desc || formattedScope);
 
+      const serviceLabel = item.billingType === 'monthly'
+        ? `${item.name}\n(Maandelijkse Service)`
+        : item.billingType === 'yearly'
+          ? `${item.name}\n(Jaarlijkse Service)`
+          : item.name;
+
       tableData.push([
-        item.billingType === 'monthly' ? `${item.name}\n(Maandelijkse Service)` : item.name,
+        serviceLabel,
         scopeContent,
         `${itemQty} ${item.unit || 'stuk'}`,
         `€ ${itemPrice.toLocaleString('nl-NL', { minimumFractionDigits: 2 })}`,
@@ -265,9 +285,11 @@ export const generatePdfDocument = async (quote: QuoteData): Promise<void> => {
   const selectedItems = (quote.items || []).filter(i => i.selected);
   const oneOffItems = selectedItems.filter(i => i.billingType === 'one_off');
   const monthlyItems = selectedItems.filter(i => i.billingType === 'monthly');
+  const yearlyItems = selectedItems.filter(i => i.billingType === 'yearly');
 
   const oneOffSubtotal = oneOffItems.reduce((acc, curr) => acc + ((Number(curr.price) || 0) * (Number(curr.quantity) || 1)), 0);
   const monthlySubtotal = monthlyItems.reduce((acc, curr) => acc + ((Number(curr.price) || 0) * (Number(curr.quantity) || 1)), 0);
+  const yearlySubtotal = yearlyItems.reduce((acc, curr) => acc + ((Number(curr.price) || 0) * (Number(curr.quantity) || 1)), 0);
 
   const discountVal = Number(quote.overallDiscountValue) || 0;
   const discountAmount = quote.overallDiscountType === 'percentage'
@@ -275,9 +297,12 @@ export const generatePdfDocument = async (quote: QuoteData): Promise<void> => {
     : discountVal;
 
   const finalOneOff = Math.max(0, oneOffSubtotal - discountAmount);
-  const vatRate = Number(quote.vatRate) || 21;
+  const vatRate = quote.vatRate !== undefined && quote.vatRate !== null ? Number(quote.vatRate) : 21;
   const vatAmount = (finalOneOff * vatRate) / 100;
   const totalInclVat = finalOneOff + vatAmount;
+
+  const extraRecurringRows = (monthlySubtotal > 0 ? 1 : 0) + (yearlySubtotal > 0 ? 1 : 0);
+  const summaryBoxH = 38 + (discountVal > 0 ? 5 : 0) + (extraRecurringRows * 6);
 
   // Left Box: Payment Terms & Notes
   const summaryBoxW = 86;
@@ -285,9 +310,9 @@ export const generatePdfDocument = async (quote: QuoteData): Promise<void> => {
   const termsBoxW = summaryBoxX - margin - 8;
 
   doc.setFillColor(248, 250, 252);
-  doc.roundedRect(margin, currentY, termsBoxW, 44, 2, 2, 'F');
+  doc.roundedRect(margin, currentY, termsBoxW, summaryBoxH, 2, 2, 'F');
   doc.setDrawColor(226, 232, 240);
-  doc.roundedRect(margin, currentY, termsBoxW, 44, 2, 2, 'D');
+  doc.roundedRect(margin, currentY, termsBoxW, summaryBoxH, 2, 2, 'D');
 
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(8);
@@ -303,16 +328,16 @@ export const generatePdfDocument = async (quote: QuoteData): Promise<void> => {
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(7.5);
   doc.setTextColor(100, 116, 139);
-  doc.text('Rechtstreeks contact:', margin + 4, currentY + 32);
+  doc.text('Rechtstreeks contact:', margin + 4, currentY + summaryBoxH - 9.5);
   doc.setFont('helvetica', 'normal');
   doc.setTextColor(24, 26, 32);
-  doc.text('Warre Geerts • warre@studio-graaf.be', margin + 4, currentY + 36.5);
+  doc.text(`${repName} • ${repEmail}`, margin + 4, currentY + summaryBoxH - 5);
 
   // Right Box: Financial Summary Card
   doc.setFillColor(248, 250, 252);
-  doc.roundedRect(summaryBoxX, currentY, summaryBoxW, 44, 2, 2, 'F');
+  doc.roundedRect(summaryBoxX, currentY, summaryBoxW, summaryBoxH, 2, 2, 'F');
   doc.setDrawColor(226, 232, 240);
-  doc.roundedRect(summaryBoxX, currentY, summaryBoxW, 44, 2, 2, 'D');
+  doc.roundedRect(summaryBoxX, currentY, summaryBoxW, summaryBoxH, 2, 2, 'D');
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8);
@@ -322,16 +347,19 @@ export const generatePdfDocument = async (quote: QuoteData): Promise<void> => {
   doc.text('Subtotaal Eenmalig (excl. BTW):', summaryBoxX + 4.5, sumY);
   doc.text(`€ ${(Number(oneOffSubtotal) || 0).toLocaleString('nl-NL', { minimumFractionDigits: 2 })}`, summaryBoxX + summaryBoxW - 4.5, sumY, { align: 'right' });
 
-  if ((quote.overallDiscountValue || 0) > 0) {
+  if (discountVal > 0) {
     sumY += 4.5;
     doc.setTextColor(220, 38, 38);
-    doc.text(`Korting (${quote.overallDiscountValue}%):`, summaryBoxX + 4.5, sumY);
+    const discountLabel = quote.overallDiscountType === 'percentage'
+      ? `Korting (${discountVal}%):`
+      : 'Korting:';
+    doc.text(discountLabel, summaryBoxX + 4.5, sumY);
     doc.text(`- € ${(Number(discountAmount) || 0).toLocaleString('nl-NL', { minimumFractionDigits: 2 })}`, summaryBoxX + summaryBoxW - 4.5, sumY, { align: 'right' });
     doc.setTextColor(71, 85, 105);
   }
 
   sumY += 4.5;
-  doc.text(`BTW (${quote.vatRate || 21}%):`, summaryBoxX + 4.5, sumY);
+  doc.text(`BTW (${vatRate}%):`, summaryBoxX + 4.5, sumY);
   doc.text(`€ ${(Number(vatAmount) || 0).toLocaleString('nl-NL', { minimumFractionDigits: 2 })}`, summaryBoxX + summaryBoxW - 4.5, sumY, { align: 'right' });
 
   sumY += 6;
@@ -346,7 +374,7 @@ export const generatePdfDocument = async (quote: QuoteData): Promise<void> => {
   doc.text(`€ ${(Number(totalInclVat) || 0).toLocaleString('nl-NL', { minimumFractionDigits: 2 })}`, summaryBoxX + summaryBoxW - 5, sumY + 1.6, { align: 'right' });
 
   if (monthlySubtotal > 0) {
-    sumY += 9;
+    sumY += 8.5;
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(7.5);
     doc.setTextColor(24, 26, 32);
@@ -354,7 +382,16 @@ export const generatePdfDocument = async (quote: QuoteData): Promise<void> => {
     doc.text(`€ ${(Number(monthlySubtotal) || 0).toLocaleString('nl-NL', { minimumFractionDigits: 2 })} / mnd excl.`, summaryBoxX + summaryBoxW - 4.5, sumY, { align: 'right' });
   }
 
-  currentY += 52;
+  if (yearlySubtotal > 0) {
+    sumY += 5.5;
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(7.5);
+    doc.setTextColor(24, 26, 32);
+    doc.text('Doorlopend / Jaarlijks:', summaryBoxX + 4.5, sumY);
+    doc.text(`€ ${(Number(yearlySubtotal) || 0).toLocaleString('nl-NL', { minimumFractionDigits: 2 })} / jaar excl.`, summaryBoxX + summaryBoxW - 4.5, sumY, { align: 'right' });
+  }
+
+  currentY += summaryBoxH + 8;
 
   // ----------------------------------------------------
   // SECTION 2: STRATEGISCHE AANPAK & MEERWAARDE (AFTER PRICING)
@@ -437,6 +474,60 @@ export const generatePdfDocument = async (quote: QuoteData): Promise<void> => {
   }
 
   // ----------------------------------------------------
+  // SECTION 2B: PROJECTPLANNING & FASERING (IF PRESENT)
+  // ----------------------------------------------------
+  if (quote.timelinePhases && quote.timelinePhases.length > 0) {
+    if (currentY > pageHeight - 50) {
+      doc.addPage();
+      renderHeader(false);
+      currentY = 32;
+    }
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(10.5);
+    doc.setTextColor(24, 26, 32);
+    doc.text('Projectplanning & Fasering', margin, currentY);
+
+    doc.setFillColor(193, 237, 0);
+    doc.rect(margin, currentY + 1.5, 24, 0.8, 'F');
+    currentY += 6;
+
+    quote.timelinePhases.forEach((phase, idx) => {
+      if (currentY > pageHeight - 25) {
+        doc.addPage();
+        renderHeader(false);
+        currentY = 32;
+      }
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8);
+      doc.setTextColor(123, 104, 238);
+      doc.text(`${idx + 1}. ${phase.title || 'Fase'}`, margin + 2, currentY);
+
+      if (phase.duration) {
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(7.5);
+        doc.setTextColor(100, 116, 139);
+        doc.text(phase.duration, pageWidth - margin, currentY, { align: 'right' });
+      }
+      currentY += 3.8;
+
+      if (phase.description) {
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(7.5);
+        doc.setTextColor(71, 85, 105);
+        const splitPhaseDesc = doc.splitTextToSize(phase.description, pageWidth - (margin * 2) - 4);
+        doc.text(splitPhaseDesc, margin + 2, currentY);
+        currentY += (splitPhaseDesc.length * 3.5) + 2.5;
+      } else {
+        currentY += 1.5;
+      }
+    });
+
+    currentY += 3;
+  }
+
+  // ----------------------------------------------------
   // SECTION 3: AKKOORDVERKLARING & HANDTEKENINGEN
   // ----------------------------------------------------
   if (currentY > pageHeight - 48) {
@@ -473,7 +564,7 @@ export const generatePdfDocument = async (quote: QuoteData): Promise<void> => {
   doc.setFontSize(7.5);
   doc.setTextColor(71, 85, 105);
   doc.text('Bedrijf: Studio Graaf VOF', margin + 4, currentY + 9.5);
-  doc.text('Naam: Warre Geerts', margin + 4, currentY + 13.5);
+  doc.text(`Naam: ${repName}`, margin + 4, currentY + 13.5);
   doc.text(`Datum: ${quote.createdAt}`, margin + 4, currentY + 17.5);
 
   doc.setDrawColor(203, 213, 225);
@@ -481,7 +572,7 @@ export const generatePdfDocument = async (quote: QuoteData): Promise<void> => {
   doc.setFont('helvetica', 'italic');
   doc.setFontSize(7);
   doc.setTextColor(148, 163, 184);
-  doc.text('(Handtekening Warre Geerts)', margin + 4, currentY + 27.5);
+  doc.text(`(Handtekening ${repName})`, margin + 4, currentY + 27.5);
 
   // Client Signature
   const clientSigX = margin + sigBoxW + 8;

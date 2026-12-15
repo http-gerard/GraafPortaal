@@ -1,26 +1,28 @@
 import React, { useState } from 'react';
 import { QuoteData } from '../types';
-import { 
-  Mail, Play, Link, 
-  FileDown, 
-  Presentation, 
-  Clock, 
-  FileText, 
-  Sliders, 
-  ChevronDown, 
+import {
+  Mail,
+  Play,
+  Link,
+  Presentation,
+  Clock,
+  FileText,
+  Sliders,
+  ChevronDown,
   Download,
   PenTool,
-  Receipt,
   Activity,
+  ArrowLeft,
+  MoreHorizontal,
+  Rocket,
   CheckCircle2,
-  ArrowLeft
 } from 'lucide-react';
 
 interface HeaderProps {
   onShowToast?: (msg: string) => void;
   quote: QuoteData;
-  activeTab: 'dashboard' | 'builder' | 'preview' | 'timeline';
-  setActiveTab: (tab: 'dashboard' | 'builder' | 'preview' | 'timeline') => void;
+  activeTab: 'dashboard' | 'builder' | 'presentation' | 'preview' | 'timeline' | 'activity';
+  setActiveTab: (tab: 'dashboard' | 'builder' | 'presentation' | 'preview' | 'timeline' | 'activity') => void;
   onOpenPresentation: () => void;
   onOpenEmailModal: () => void;
   onOpenSignatureModal?: () => void;
@@ -30,6 +32,8 @@ interface HeaderProps {
   onPrint: () => void;
   isExportingPdf: boolean;
   isExportingPptx: boolean;
+  onLaunchProject?: () => void;
+  isLaunchingProject?: boolean;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -39,184 +43,263 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenPresentation,
   onOpenEmailModal,
   onOpenSignatureModal,
-  onOpenInvoiceModal,
   onExportPdf,
-  onExportPptx,
-  onPrint,
   isExportingPdf,
-  isExportingPptx,
   onShowToast,
+  onLaunchProject,
+  isLaunchingProject,
 }) => {
-  const [isExportMenuOpen, setIsExportMenuOpen] = useState(false);
-
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   const isSigned = !!quote.digitalSignature || quote.status === 'akkoord';
+  const isLaunched = Boolean((quote as any).launchedProjectId);
+
+  const handleCopyClientLink = (mode: 'both' | 'presentation' | 'formal') => {
+    const modeParam = mode === 'both' ? '' : `&mode=${mode}`;
+    const url = `${window.location.origin}${window.location.pathname}?quoteId=${quote.id}&view=client${modeParam}`;
+    const label =
+      mode === 'presentation'
+        ? 'Alleen Presentatie'
+        : mode === 'formal'
+          ? 'Alleen Formele Offerte'
+          : 'Presentatie + Formele Offerte';
+    setShareOpen(false);
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard
+        .writeText(url)
+        .then(() => onShowToast?.(`Klantlink gekopieerd (${label})!`))
+        .catch(() => window.prompt('Kopieer deze link:', url));
+    } else {
+      window.prompt('Kopieer deze link:', url);
+    }
+  };
 
   return (
-    <div className="w-full">
-      <div className="bg-white p-3 rounded-2xl shadow-sm border border-slate-200 mb-8 w-full max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
-        {/* Full Tab Navigation */}
-        <div className="flex items-center gap-1 overflow-x-auto w-full md:w-auto">
+    <div className="w-full no-print">
+      <div className="bg-white px-4 py-3 rounded-card border border-line mb-6 w-full max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+        {/* Left: Back + Clean Step Tabs */}
+        <div className="flex items-center gap-1 overflow-x-auto">
           <button
             onClick={() => setActiveTab('dashboard')}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-bold transition-all shrink-0 cursor-pointer ${
-              activeTab === 'dashboard'
-                ? 'bg-slate-100 text-slate-900 shadow-xs'
-                : 'text-slate-500 hover:text-slate-900 hover:bg-slate-50'
-            }`}
+            className="flex items-center gap-1.5 px-3.5 min-h-11 py-1.5 sm:min-h-9 rounded-control text-sm font-medium text-ink-muted hover:text-ink hover:bg-selected transition-colors shrink-0 cursor-pointer mr-1"
+            title="Terug naar overzicht"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>Overzicht</span>
           </button>
-          
+
+          <div className="h-5 w-px bg-selected mr-1 shrink-0" />
+
           {!isSigned && (
+            <button
+              onClick={() => setActiveTab('builder')}
+              className={`flex items-center gap-1.5 px-3.5 min-h-11 py-1.5 sm:min-h-9 rounded-control text-sm font-medium transition-colors shrink-0 cursor-pointer ${
+                activeTab === 'builder'
+                  ? 'bg-selected text-ink'
+                  : 'text-ink-muted hover:text-ink hover:bg-hover'
+              }`}
+            >
+              <Sliders className="w-3.5 h-3.5" />
+              <span>1. Samenstellen</span>
+            </button>
+          )}
+
           <button
-            onClick={() => setActiveTab('builder')}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-bold transition-all shrink-0 cursor-pointer ${
-              activeTab === 'builder'
-                ? 'bg-slate-100 text-slate-900 shadow-xs'
-                : 'text-slate-500 hover:text-slate-900 hover:bg-slate-50'
+            onClick={() => setActiveTab('presentation')}
+            className={`flex items-center gap-1.5 px-3.5 min-h-11 py-1.5 sm:min-h-9 rounded-control text-sm font-medium transition-colors shrink-0 cursor-pointer ${
+              activeTab === 'presentation'
+                ? 'bg-selected text-ink'
+                : 'text-ink-muted hover:text-ink hover:bg-hover'
             }`}
           >
-            <Sliders className="w-3.5 h-3.5" />
-            <span>Samenstellen</span>
+            <Presentation className="w-3.5 h-3.5" />
+            <span>2. Presentatie</span>
           </button>
-        )}
 
           <button
             onClick={() => setActiveTab('preview')}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-bold transition-all shrink-0 cursor-pointer ${
+            className={`flex items-center gap-1.5 px-3.5 min-h-11 py-1.5 sm:min-h-9 rounded-control text-sm font-medium transition-colors shrink-0 cursor-pointer ${
               activeTab === 'preview'
-                ? 'bg-slate-100 text-slate-900 shadow-xs'
-                : 'text-slate-500 hover:text-slate-900 hover:bg-slate-50'
+                ? 'bg-selected text-ink'
+                : 'text-ink-muted hover:text-ink hover:bg-hover'
             }`}
           >
             <FileText className="w-3.5 h-3.5" />
-            <span>PDF Offerte</span>
-            {isSigned && (
-              <span className="w-2 h-2 rounded-full bg-emerald-500" title="Digitaal ondertekend" />
-            )}
-          </button>
-
-          <button
-            onClick={() => setActiveTab('activity')}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-bold transition-all shrink-0 cursor-pointer ${
-              activeTab === 'activity'
-                ? 'bg-slate-100 text-slate-900 shadow-xs'
-                : 'text-slate-500 hover:text-slate-900 hover:bg-slate-50'
-            }`}
-          >
-            <Activity className="w-3.5 h-3.5" />
-            <span>Activiteit</span>
+            <span>3. PDF Offerte</span>
+            {isSigned && <span className="w-2 h-2 rounded-full bg-success" title="Digitaal ondertekend" />}
           </button>
 
           <button
             onClick={() => setActiveTab('timeline')}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-bold transition-all shrink-0 cursor-pointer ${
+            className={`flex items-center gap-1.5 px-3.5 min-h-11 py-1.5 sm:min-h-9 rounded-control text-sm font-medium transition-colors shrink-0 cursor-pointer ${
               activeTab === 'timeline'
-                ? 'bg-slate-100 text-slate-900 shadow-xs'
-                : 'text-slate-500 hover:text-slate-900 hover:bg-slate-50'
+                ? 'bg-hover text-ink'
+                : 'text-ink-subtle hover:text-ink hover:bg-hover'
             }`}
           >
             <Clock className="w-3.5 h-3.5" />
             <span>Fasering</span>
           </button>
+
+          <button
+            onClick={() => setActiveTab('activity')}
+            className={`flex items-center gap-1.5 px-3.5 min-h-11 py-1.5 sm:min-h-9 rounded-control text-sm font-medium transition-colors shrink-0 cursor-pointer ${
+              activeTab === 'activity'
+                ? 'bg-hover text-ink'
+                : 'text-ink-subtle hover:text-ink hover:bg-hover'
+            }`}
+          >
+            <Activity className="w-3.5 h-3.5" />
+            <span>Activiteit</span>
+          </button>
         </div>
 
-        {/* Right: Quick Action Controls */}
-        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-          {/* Presentation Button */}
-          <button
-            onClick={onOpenPresentation}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold bg-[#7b68ee] hover:bg-[#6a5ad6] text-white shadow-xs transition-all active:scale-95 cursor-pointer"
-            title="Start fullscreen presentatie voor de klant"
-          >
-            <Play className="w-3.5 h-3.5 fill-current" />
-            <span className="hidden md:inline">Presenteren</span>
-          </button>
+        {/* Right: Primary Actions + Compact "Meer" Dropdown */}
+        <div className="flex flex-wrap items-center gap-2 relative">
+          {isSigned && onLaunchProject && (
+            isLaunched ? (
+              <span className="inline-flex items-center gap-1.5 px-3 py-2 rounded-control text-xs font-semibold bg-success-soft text-success border border-success/25">
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                <span>Project gestart</span>
+              </span>
+            ) : (
+              <button
+                type="button"
+                onClick={onLaunchProject}
+                disabled={isLaunchingProject}
+                className="flex items-center gap-1.5 px-3.5 min-h-11 py-1.5 sm:min-h-9 rounded-control text-sm font-medium bg-success hover:bg-success/85 text-white transition-colors cursor-pointer disabled:opacity-50"
+                title="Maak in 1 klik klant, project (5 fases) en OneDrive-map aan"
+              >
+                <Rocket className="w-3.5 h-3.5" />
+                <span>{isLaunchingProject ? 'Opstarten...' : 'Start Project'}</span>
+              </button>
+            )
+          )}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => {
+                setMoreOpen(false);
+                setShareOpen((v) => !v);
+              }}
+              className="flex items-center gap-1.5 px-3.5 min-h-11 py-1.5 sm:min-h-9 rounded-control text-sm font-medium bg-selected hover:bg-line-strong text-ink transition-colors cursor-pointer"
+              title="Kies wat je met de klant wilt delen"
+            >
+              <Link className="w-3.5 h-3.5" />
+              <span>Deel met klant</span>
+              <ChevronDown className="w-3 h-3 opacity-70" />
+            </button>
 
-          {/* Email Button */}
-          <button
-            onClick={onOpenEmailModal}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold bg-[#7b68ee]/10 hover:bg-[#7b68ee]/20 text-[#7b68ee] transition-all shadow-xs cursor-pointer"
-            title="Verstuur offerte via e-mail"
-          >
-            <Mail className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">E-mail Klant</span>
-          </button>
-          
-          {/* Share Link Button */}
-          <button
-            onClick={() => {
-              const url = window.location.origin + window.location.pathname + '?quoteId=' + quote.id + '&view=client';
-              const input = document.createElement('input');
-              input.value = url;
-              document.body.appendChild(input);
-              input.select();
-              try {
-                document.execCommand('copy');
-                if (onShowToast) {
-                  onShowToast('Klant-link gekopieerd!');
-                } else {
-                  alert('Klant-link gekopieerd!');
-                }
-              } catch(e) {
-                window.prompt('Kopieer deze link:', url);
-              }
-              document.body.removeChild(input);
-            }}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-bold bg-[#7b68ee]/10 hover:bg-[#7b68ee]/20 text-[#7b68ee] transition-all shadow-xs cursor-pointer"
-            title="Kopieer unieke link voor de klant"
-          >
-            <Link className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Deel Portaal</span>
-          </button>
+            {shareOpen && (
+              <>
+                <div className="fixed inset-0 z-30" onClick={() => setShareOpen(false)} />
+                <div className="absolute right-0 mt-2 w-64 bg-white rounded-card shadow-overlay border border-line p-2 z-40 space-y-1">
+                  <div className="px-2.5 py-1 text-xs font-semibold text-ink-subtle">
+                    Kies link voor klant
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleCopyClientLink('both')}
+                    className="w-full flex items-start gap-2.5 px-2.5 py-2 rounded-control hover:bg-selected text-left cursor-pointer transition-colors"
+                  >
+                    <Link className="w-3.5 h-3.5 text-ink mt-0.5 shrink-0" />
+                    <div>
+                      <div className="text-xs font-semibold text-ink">Presentatie + Formele offerte</div>
+                      <div className="text-xs text-ink-muted">Allebei zichtbaar + digitaal tekenen</div>
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleCopyClientLink('presentation')}
+                    className="w-full flex items-start gap-2.5 px-2.5 py-2 rounded-control hover:bg-selected text-left cursor-pointer transition-colors"
+                  >
+                    <Presentation className="w-3.5 h-3.5 text-ink mt-0.5 shrink-0" />
+                    <div>
+                      <div className="text-xs font-semibold text-ink">Alleen Presentatie</div>
+                      <div className="text-xs text-ink-muted">Enkel doorklik-presentatie + tekenen</div>
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleCopyClientLink('formal')}
+                    className="w-full flex items-start gap-2.5 px-2.5 py-2 rounded-control hover:bg-selected text-left cursor-pointer transition-colors"
+                  >
+                    <FileText className="w-3.5 h-3.5 text-ink mt-0.5 shrink-0" />
+                    <div>
+                      <div className="text-xs font-semibold text-ink">Alleen Formele offerte</div>
+                      <div className="text-xs text-ink-muted">Direct naar offerte, PDF + tekenen</div>
+                    </div>
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
 
-          {/* Direct Download PDF Button */}
           <button
             onClick={onExportPdf}
             disabled={isExportingPdf}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-bold bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 transition-all shadow-xs cursor-pointer disabled:opacity-50"
+            className="flex items-center gap-1.5 px-3.5 min-h-11 py-1.5 sm:min-h-9 rounded-control text-sm font-medium bg-ink hover:bg-ink/85 text-white transition-colors cursor-pointer disabled:opacity-50"
           >
-            <Download className="w-3.5 h-3.5 text-slate-700" />
-            <span className="hidden sm:inline">{isExportingPdf ? 'Laden...' : 'Download PDF'}</span>
+            <Download className="w-3.5 h-3.5" />
+            <span>{isExportingPdf ? 'Genereren...' : 'Download PDF'}</span>
           </button>
-        </div>
-      </div>
 
-      {/* Mobile Tab Bar */}
-      <div className="flex md:hidden items-center justify-around mt-2 pt-2 border-t border-slate-200 text-xs font-bold text-slate-500">
-        <button
-          onClick={() => setActiveTab('dashboard')}
-          className={`px-2.5 py-1 rounded-lg ${activeTab === 'dashboard' ? 'text-white bg-[#7b68ee]' : ''}`}
-        >
-          Offertes
-        </button>
-        <button
-          onClick={() => setActiveTab('builder')}
-          className={`px-2.5 py-1 rounded-lg ${activeTab === 'builder' ? 'text-white bg-[#7b68ee]' : ''}`}
-        >
-          Samenstellen
-        </button>
-        <button
-          onClick={() => setActiveTab('preview')}
-          className={`px-2.5 py-1 rounded-lg ${activeTab === 'preview' ? 'text-white bg-[#7b68ee]' : ''}`}
-        >
-          PDF
-        </button>
-        <button
-          onClick={() => setActiveTab('activity')}
-          className={`px-2.5 py-1 rounded-lg ${activeTab === 'activity' ? 'text-white bg-[#7b68ee]' : ''}`}
-        >
-          Activiteit
-        </button>
-        <button
-          onClick={() => setActiveTab('timeline')}
-          className={`px-2.5 py-1 rounded-lg ${activeTab === 'timeline' ? 'text-white bg-[#7b68ee]' : ''}`}
-        >
-          Fasering
-        </button>
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setMoreOpen((v) => !v)}
+              className="flex items-center gap-1 px-3.5 min-h-11 py-1.5 sm:min-h-9 rounded-control text-sm font-medium bg-hover hover:bg-line-strong text-ink-muted transition-colors cursor-pointer"
+              title="Meer acties"
+            >
+              <MoreHorizontal className="w-4 h-4" />
+              <ChevronDown className="w-3 h-3 opacity-60" />
+            </button>
+
+            {moreOpen && (
+              <>
+                <div className="fixed inset-0 z-30" onClick={() => setMoreOpen(false)} />
+                <div className="absolute right-0 mt-2 w-56 bg-white rounded-card shadow-overlay border border-line p-1.5 z-40 space-y-0.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMoreOpen(false);
+                      onOpenPresentation();
+                    }}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-control text-xs font-medium text-ink-muted hover:bg-selected cursor-pointer text-left"
+                  >
+                    <Play className="w-3.5 h-3.5 text-ink" />
+                    <span>Fullscreen presenteren</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMoreOpen(false);
+                      onOpenEmailModal();
+                    }}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-control text-xs font-medium text-ink-muted hover:bg-selected cursor-pointer text-left"
+                  >
+                    <Mail className="w-3.5 h-3.5 text-ink" />
+                    <span>E-mail naar klant sturen</span>
+                  </button>
+                  {onOpenSignatureModal && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMoreOpen(false);
+                        onOpenSignatureModal();
+                      }}
+                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-control text-xs font-medium text-ink-muted hover:bg-selected cursor-pointer text-left"
+                    >
+                      <PenTool className="w-3.5 h-3.5 text-success" />
+                      <span>{isSigned ? 'Handtekening bekijken' : 'Digitaal ondertekenen'}</span>
+                    </button>
+                  )}
+                </div>
+              </>
+            )}
+          </div>
+        </div>
       </div>
     </div>
   );
 };
-

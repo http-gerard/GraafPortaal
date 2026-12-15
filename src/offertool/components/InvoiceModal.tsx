@@ -163,23 +163,23 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in">
-      <div className="bg-white border border-slate-200 rounded-md w-full max-w-2xl max-h-[92vh] flex flex-col shadow-lg overflow-hidden">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 animate-in fade-in">
+      <div className="bg-white border border-line rounded-md w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden">
         
         {/* Modal Header */}
-        <div className="p-6 border-b border-slate-200 flex items-center justify-between bg-slate-900 text-white">
+        <div className="p-6 border-b border-line flex items-center justify-between bg-panel text-ink">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-lg bg-[#7b68ee] flex items-center justify-center text-white shadow-sm">
+            <div className="w-10 h-10 rounded-control bg-selected flex items-center justify-center text-ink">
               <Receipt className="w-5 h-5" />
             </div>
             <div>
               <div className="flex items-center gap-2">
                 <h2 className="text-base font-semibold">Facturatiekoppeling</h2>
-                <span className="text-[10px] font-semibold bg-[#7b68ee] text-white px-2 py-0.5 rounded-full">
+                <span className="text-xs font-semibold bg-selected text-ink-muted px-2 py-0.5 rounded-md">
                   Teamleader & Billit / Peppol
                 </span>
               </div>
-              <p className="text-xs text-slate-300">
+              <p className="text-xs text-ink-muted">
                 Zet deze offerte met 1 klik om in een voorschot- of slotfactuur.
               </p>
             </div>
@@ -187,7 +187,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
 
           <button
             onClick={onClose}
-            className="p-2 rounded-md text-slate-400 hover:text-slate-900 hover:bg-[#6a5ad6] transition-colors cursor-pointer"
+            className="p-2 rounded-control text-ink-muted hover:text-ink hover:bg-hover transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -199,16 +199,16 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
           {!successInvoice ? (
             <>
               {/* Target Client Info */}
-              <div className="p-4 rounded-lg bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+              <div className="p-4 rounded-card bg-canvas border border-line flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
                 <div>
-                  <span className="text-[10px] font-semibold text-slate-500 block">Klant / Facturatiepersoon:</span>
-                  <span className="font-semibold text-sm text-[#1e293b]">{quote.client?.companyName || 'Klant'}</span>
-                  <span className="block text-slate-500 mt-0.5">BTW: {quote.client?.vatNumber || 'Geen BTW nummer'}</span>
+                  <span className="text-xs font-semibold text-ink-muted block">Klant / Facturatiepersoon:</span>
+                  <span className="font-semibold text-sm text-ink">{quote.client?.companyName || 'Klant'}</span>
+                  <span className="block text-ink-muted mt-0.5">BTW: {quote.client?.vatNumber || 'Geen BTW nummer'}</span>
                 </div>
 
                 <div className="text-left sm:text-right">
-                  <span className="text-[10px] font-semibold text-slate-500 block">Totale Offertebedrag:</span>
-                  <span className="font-semibold text-sm text-white font-mono">
+                  <span className="text-xs font-semibold text-ink-muted block">Totale Offertebedrag:</span>
+                  <span className="font-semibold text-sm text-white tabular-nums">
                     € {(Number(finalOneOffExcl) || 0).toLocaleString('nl-NL', { minimumFractionDigits: 2 })} excl.
                   </span>
                 </div>
@@ -216,8 +216,8 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
 
               {/* Deposit Percentage Selection */}
               <div className="space-y-2">
-                <label className="text-xs font-semibold text-[#1e293b] flex items-center gap-1.5">
-                  <Percent className="w-4 h-4 text-slate-500" />
+                <label className="text-xs font-semibold text-ink flex items-center gap-1.5">
+                  <Percent className="w-4 h-4 text-ink-muted" />
                   <span>Kies Voorschotpercentage:</span>
                 </label>
 
@@ -232,14 +232,14 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
                       key={opt.value}
                       type="button"
                       onClick={() => setDepositPercentage(opt.value)}
-                      className={`p-3 rounded-lg border text-left transition-all cursor-pointer ${
+                      className={`p-3 rounded-control border text-left transition-colors cursor-pointer ${
                         depositPercentage === opt.value
-                          ? 'border-slate-900 bg-slate-900 text-white shadow-md ring-2 ring-[#7b68ee]'
-                          : 'border-slate-200 bg-slate-50 hover:bg-white text-[#1e293b]'
+                          ? 'border-ink bg-ink text-white ring-2 ring-ink'
+                          : 'border-line bg-canvas hover:bg-white text-ink'
                       }`}
                     >
                       <span className="block text-xs font-semibold">{opt.label}</span>
-                      <span className={`text-[10px] mt-0.5 block ${depositPercentage === opt.value ? 'text-[#7b68ee]' : 'text-slate-500'}`}>
+                      <span className={`text-xs mt-0.5 block ${depositPercentage === opt.value ? 'text-ink' : 'text-ink-muted'}`}>
                         {opt.desc}
                       </span>
                     </button>
@@ -249,8 +249,8 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
 
               {/* Invoicing Platform Selection */}
               <div className="space-y-2">
-                <label className="text-xs font-semibold text-[#1e293b] flex items-center gap-1.5">
-                  <Zap className="w-4 h-4 text-slate-500" />
+                <label className="text-xs font-semibold text-ink flex items-center gap-1.5">
+                  <Zap className="w-4 h-4 text-ink-muted" />
                   <span>Kies Facturatieplatform voor Directe Synchronisatie:</span>
                 </label>
 
@@ -259,19 +259,19 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
                   <button
                     type="button"
                     onClick={() => setPlatform('teamleader')}
-                    className={`p-4 rounded-lg border text-left transition-all cursor-pointer ${
+                    className={`p-4 rounded-control border text-left transition-colors cursor-pointer ${
                       platform === 'teamleader'
-                        ? 'border-slate-900 bg-white ring-2 ring-slate-900 shadow-sm'
-                        : 'border-slate-200 bg-slate-50 hover:bg-white'
+                        ? 'border-ink bg-white ring-2 ring-ink'
+                        : 'border-line bg-canvas hover:bg-white'
                     }`}
                   >
                     <div className="flex items-center justify-between">
-                      <span className="font-semibold text-xs text-[#1e293b]">Teamleader Focus</span>
-                      <span className="text-[10px] font-bold bg-[#7b68ee]/10 text-[#7b68ee] px-2 py-0.5 rounded-full">
+                      <span className="font-semibold text-xs text-ink">Teamleader Focus</span>
+                      <span className="text-xs font-semibold bg-selected text-ink px-2 py-0.5 rounded-md">
                         CRM & Deals
                       </span>
                     </div>
-                    <p className="text-[11px] text-slate-500 mt-1">
+                    <p className="text-xs text-ink-muted mt-1">
                       Maakt automatisch een gekoppelde factuur aan onder de deal van {quote.client.companyName}.
                     </p>
                   </button>
@@ -280,19 +280,19 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
                   <button
                     type="button"
                     onClick={() => setPlatform('billit')}
-                    className={`p-4 rounded-lg border text-left transition-all cursor-pointer ${
+                    className={`p-4 rounded-control border text-left transition-colors cursor-pointer ${
                       platform === 'billit'
-                        ? 'border-slate-900 bg-white ring-2 ring-slate-900 shadow-sm'
-                        : 'border-slate-200 bg-slate-50 hover:bg-white'
+                        ? 'border-ink bg-white ring-2 ring-ink'
+                        : 'border-line bg-canvas hover:bg-white'
                     }`}
                   >
                     <div className="flex items-center justify-between">
-                      <span className="font-semibold text-xs text-[#1e293b]">Billit / Peppol</span>
-                      <span className="text-[10px] font-bold bg-blue-600 text-white px-2 py-0.5 rounded-full">
+                      <span className="font-semibold text-xs text-ink">Billit / Peppol</span>
+                      <span className="text-xs font-semibold bg-info text-white px-2 py-0.5 rounded-md">
                         UBL e-Facturatie
                       </span>
                     </div>
-                    <p className="text-[11px] text-slate-500 mt-1">
+                    <p className="text-xs text-ink-muted mt-1">
                       Conform Belgische verplichte B2B e-facturatie met gestructureerd Peppol netwerk.
                     </p>
                   </button>
@@ -300,65 +300,65 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
               </div>
 
               {/* Invoice Calculation Preview Box */}
-              <div className="p-5 rounded-lg bg-slate-900 text-white space-y-3 shadow-md">
-                <span className="text-[10px] font-semibold text-[#7b68ee] block">
+              <div className="p-5 rounded-card bg-ink text-white space-y-3">
+                <span className="text-xs font-semibold text-accent block">
                   Concept Factuurspecificatie ({depositPercentage}%):
                 </span>
 
                 <div className="space-y-2 text-xs">
-                  <div className="flex justify-between text-slate-300">
+                  <div className="flex justify-between text-white/80">
                     <span>Voorschotbedrag ({depositPercentage}% van € {(Number(finalOneOffExcl) || 0).toFixed(2)}):</span>
-                    <span className="font-mono font-bold text-white">
+                    <span className="tabular-nums font-semibold text-white">
                       € {(Number(invoiceAmountExcl) || 0).toLocaleString('nl-NL', { minimumFractionDigits: 2 })}
                     </span>
                   </div>
 
-                  <div className="flex justify-between text-slate-400">
+                  <div className="flex justify-between text-white/65">
                     <span>BTW ({quote.vatRate || 21}%):</span>
-                    <span className="font-mono text-slate-200">
+                    <span className="tabular-nums text-white/80">
                       € {(Number(invoiceVatAmount) || 0).toLocaleString('nl-NL', { minimumFractionDigits: 2 })}
                     </span>
                   </div>
 
-                  <div className="pt-2 border-t border-slate-700 flex justify-between items-baseline">
+                  <div className="pt-2 border-t border-white/15 flex justify-between items-baseline">
                     <span className="text-xs font-semibold text-white">Totaal Factuur incl. BTW:</span>
-                    <span className="text-xl font-semibold text-[#7b68ee] font-mono">
+                    <span className="text-base font-semibold text-accent tabular-nums">
                       € {(Number(invoiceTotalIncl) || 0).toLocaleString('nl-NL', { minimumFractionDigits: 2 })}
                     </span>
                   </div>
 
-                  <div className="pt-2 border-t border-slate-700 flex items-center justify-between text-[11px] text-slate-300">
+                  <div className="pt-2 border-t border-white/15 flex items-center justify-between text-xs text-white/80">
                     <span>Gestructureerde Mededeling:</span>
-                    <span className="font-mono font-bold text-[#7b68ee]">{structuredMsg}</span>
+                    <span className="tabular-nums font-semibold text-accent">{structuredMsg}</span>
                   </div>
                 </div>
               </div>
 
               {/* Invoices History for this quote */}
               {existingInvoices.length > 0 && (
-                <div className="space-y-2 pt-2 border-t border-slate-200">
-                  <span className="text-xs font-semibold text-slate-500 block">
+                <div className="space-y-2 pt-2 border-t border-line">
+                  <span className="text-xs font-semibold text-ink-muted block">
                     Reeds Aangemaakte Facturen ({existingInvoices.length}):
                   </span>
                   
                   <div className="space-y-2">
                     {existingInvoices.map((inv) => (
-                      <div key={inv.id} className="p-3 rounded-md bg-slate-50 border border-slate-200 flex items-center justify-between text-xs">
+                      <div key={inv.id} className="p-3 rounded-md bg-canvas border border-line flex items-center justify-between text-xs">
                         <div className="flex items-center gap-2">
-                          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                          <CheckCircle2 className="w-4 h-4 text-success shrink-0" />
                           <div>
-                            <span className="font-bold text-[#1e293b]">{inv.invoiceNumber}</span>
-                            <span className="text-slate-500 ml-2">({inv.percentage}% • {(inv.platform || 'teamleader').toUpperCase()})</span>
+                            <span className="font-semibold text-ink">{inv.invoiceNumber}</span>
+                            <span className="text-ink-muted ml-2">({inv.percentage}% • {(inv.platform || 'teamleader').toUpperCase()})</span>
                           </div>
                         </div>
 
                         <div className="flex items-center gap-3">
-                          <span className="font-mono font-bold text-[#1e293b]">
+                          <span className="tabular-nums font-semibold text-ink">
                             € {(Number(inv.amountInclVat) || 0).toLocaleString('nl-NL', { minimumFractionDigits: 2 })}
                           </span>
                           <button
                             onClick={() => handleDownloadUbl(inv)}
-                            className="p-1.5 bg-white border border-slate-200 hover:bg-slate-100 rounded-lg text-slate-500 hover:text-slate-900 transition-colors"
+                            className="p-1.5 bg-white border border-line hover:bg-selected rounded-control text-ink-muted hover:text-ink transition-colors"
                             title="Download UBL XML"
                           >
                             <FileCode className="w-3.5 h-3.5" />
@@ -373,45 +373,45 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
           ) : (
             /* Success Screen */
             <div className="text-center py-6 space-y-5 animate-in zoom-in-95">
-              <div className="w-16 h-16 rounded-md bg-[#7b68ee] text-white flex items-center justify-center mx-auto shadow-lg">
+              <div className="w-16 h-16 rounded-md bg-ink text-white flex items-center justify-center mx-auto">
                 <CheckCircle2 className="w-8 h-8" />
               </div>
 
               <div>
-                <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full border border-emerald-200">
+                <span className="text-xs font-semibold text-success bg-success-soft px-3 py-1 rounded-md border border-success/25">
                   Succesvol Gesynchroniseerd
                 </span>
-                <h3 className="text-xl font-semibold text-[#1e293b] mt-2">
+                <h3 className="text-base font-semibold text-ink mt-2">
                   Factuur {successInvoice.invoiceNumber} Aangemaakt
                 </h3>
-                <p className="text-xs text-slate-500 mt-1">
+                <p className="text-xs text-ink-muted mt-1">
                   De {successInvoice.percentage}% voorschotfactuur is direct doorgestuurd naar <strong>{(successInvoice.platform || 'Teamleader').toUpperCase()}</strong>.
                 </p>
               </div>
 
-              <div className="p-4 rounded-lg bg-slate-50 border border-slate-200 text-left text-xs space-y-2 max-w-md mx-auto">
+              <div className="p-4 rounded-card bg-canvas border border-line text-left text-xs space-y-2 max-w-md mx-auto">
                 <div className="flex justify-between">
-                  <span className="text-slate-500">Factuurnummer:</span>
-                  <span className="font-mono font-bold text-[#1e293b]">{successInvoice.invoiceNumber}</span>
+                  <span className="text-ink-muted">Factuurnummer:</span>
+                  <span className="tabular-nums font-semibold text-ink">{successInvoice.invoiceNumber}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-500">Bedrag incl. BTW:</span>
-                  <span className="font-mono font-bold text-[#1e293b]">€ {successInvoice.amountInclVat.toFixed(2)}</span>
+                  <span className="text-ink-muted">Bedrag incl. BTW:</span>
+                  <span className="tabular-nums font-semibold text-ink">€ {successInvoice.amountInclVat.toFixed(2)}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-500">Gestructureerde Mededeling:</span>
-                  <span className="font-mono font-bold text-[#1e293b]">{successInvoice.structuredMessage}</span>
+                  <span className="text-ink-muted">Gestructureerde Mededeling:</span>
+                  <span className="tabular-nums font-semibold text-ink">{successInvoice.structuredMessage}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-500">Peppol E-Delivery:</span>
-                  <span className="font-bold text-emerald-700">Klaar voor verzending</span>
+                  <span className="text-ink-muted">Peppol E-Delivery:</span>
+                  <span className="font-semibold text-success">Klaar voor verzending</span>
                 </div>
               </div>
 
               <div className="flex items-center justify-center gap-3 pt-2">
                 <button
                   onClick={() => handleDownloadUbl(successInvoice)}
-                  className="flex items-center gap-1.5 px-4 py-2.5 rounded-md text-xs font-bold bg-slate-900 text-white hover:bg-[#1e293b] transition-all cursor-pointer"
+                  className="flex items-center gap-1.5 px-3.5 min-h-11 py-1.5 sm:min-h-9 rounded-control text-sm font-medium bg-ink text-white hover:bg-ink/85 transition-colors cursor-pointer"
                 >
                   <Download className="w-3.5 h-3.5" />
                   <span>Download Peppol UBL (.xml)</span>
@@ -422,7 +422,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
                     setSuccessInvoice(null);
                     onClose();
                   }}
-                  className="px-5 py-2.5 rounded-md text-xs font-semibold bg-[#7b68ee] hover:bg-[#6a5ad6] text-white transition-all cursor-pointer"
+                  className="px-3.5 min-h-11 py-1.5 sm:min-h-9 rounded-control text-sm font-medium bg-ink hover:bg-ink/85 text-white transition-colors cursor-pointer"
                 >
                   Klaar
                 </button>
@@ -434,9 +434,9 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
 
         {/* Modal Footer */}
         {!successInvoice && (
-          <div className="p-4 border-t border-slate-200 bg-slate-50 flex items-center justify-between">
-            <div className="text-[11px] text-slate-500 flex items-center gap-1.5">
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
+          <div className="p-4 border-t border-line bg-canvas flex items-center justify-between">
+            <div className="text-xs text-ink-muted flex items-center gap-1.5">
+              <ShieldCheck className="w-3.5 h-3.5 text-success" />
               <span>Peppol & UBL 3.0 compatibel</span>
             </div>
 
@@ -444,7 +444,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2 rounded-md text-xs font-bold text-slate-500 hover:text-slate-900 transition-colors cursor-pointer"
+                className="px-3.5 min-h-11 py-1.5 sm:min-h-9 rounded-control text-sm font-medium text-ink-muted hover:text-ink transition-colors cursor-pointer"
               >
                 Annuleren
               </button>
@@ -453,7 +453,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
                 type="button"
                 onClick={handleCreateAndSyncInvoice}
                 disabled={isSyncing}
-                className="flex items-center gap-2 px-5 py-2.5 rounded-md text-xs font-semibold bg-[#7b68ee] hover:bg-[#6a5ad6] text-white shadow-md transition-all active:scale-95 disabled:opacity-50 cursor-pointer"
+                className="flex items-center gap-2 px-3.5 min-h-11 py-1.5 sm:min-h-9 rounded-control text-sm font-medium bg-ink hover:bg-ink/85 text-white transition-colors disabled:opacity-50 cursor-pointer"
               >
                 <Zap className="w-4 h-4 fill-current" />
                 <span>{isSyncing ? 'Synchroniseren...' : `Maak ${depositPercentage}% Factuur`}</span>

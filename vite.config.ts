@@ -16,7 +16,11 @@ export default defineConfig(({mode}) => {
       },
     },
     server: {
-      watch: { ignored: ['**/app_settings.json'] },
+      fs: {
+        // Extra slot naast blockPrivateFiles in server.ts: deze bestanden bevatten sleutels en klantgegevens
+        deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', 'app_settings.json*', 'portal_store.json*'],
+      },
+      watch: { ignored: ['**/app_settings.json*', '**/data/**', '**/portal_store.json*'] },
       // HMR is disabled in AI Studio via DISABLE_HMR env var.
       // Do not modifyâfile watching is disabled to prevent flickering during agent edits.
       hmr: process.env.DISABLE_HMR !== 'true',

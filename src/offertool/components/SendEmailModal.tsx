@@ -14,6 +14,7 @@ export const SendEmailModal: React.FC<SendEmailModalProps> = ({ isOpen, onClose,
   const [to, setTo] = useState(quote.client?.email || '');
   const [subject, setSubject] = useState(`Jouw Offerte van Studio Graaf is klaar: ${quote.quoteNumber}`);
   const [message, setMessage] = useState('');
+  const [shareMode, setShareMode] = useState<'both' | 'presentation' | 'formal'>('both');
   const [isSending, setIsSending] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
@@ -51,13 +52,15 @@ export const SendEmailModal: React.FC<SendEmailModalProps> = ({ isOpen, onClose,
     setIsSending(true);
     setError('');
     try {
+      const modeParam = shareMode === 'both' ? '' : `&mode=${shareMode}`;
+      const portalLink = `${window.location.origin}${window.location.pathname}?quoteId=${quote.id}&view=client${modeParam}`;
       const response = await fetch('/api/send-email', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           to,
           subject,
-          htmlBody: wrapInHtmlTemplate(message.replace('[Klantportaal Link]', window.location.origin + window.location.pathname + '?quoteId=' + quote.id + '&view=client'), quote.quoteNumber)
+          htmlBody: wrapInHtmlTemplate(message.replace('[Klantportaal Link]', portalLink), quote.quoteNumber)
         })
       });
 
@@ -82,22 +85,22 @@ export const SendEmailModal: React.FC<SendEmailModalProps> = ({ isOpen, onClose,
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm" onClick={onClose} />
+      <div className="absolute inset-0 bg-ink/50" onClick={onClose} />
       
-      <div className="relative w-full max-w-2xl bg-white rounded-2xl shadow-2xl flex flex-col max-h-[90vh] animate-in fade-in zoom-in-95 duration-200">
+      <div className="relative w-full max-w-2xl bg-white rounded-card shadow-overlay flex flex-col max-h-[90vh] animate-in fade-in zoom-in-95 duration-200">
         
         {/* Header */}
-        <div className="flex items-center justify-between p-6 border-b border-slate-100 bg-[#7b68ee]/5 rounded-t-2xl">
+        <div className="flex items-center justify-between p-6 border-b border-line bg-hover rounded-t-2xl">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[#7b68ee] text-white flex items-center justify-center shadow-lg shadow-[#7b68ee]/20">
+            <div className="w-10 h-10 rounded-control bg-ink text-white flex items-center justify-center">
               <Mail className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-xl font-bold text-slate-900 leading-tight">E-mail Klantportaal</h2>
-              <p className="text-xs font-bold text-slate-500">Verstuur een beveiligde link naar {quote.client?.companyName}</p>
+              <h2 className="text-base font-semibold text-ink leading-tight">E-mail Klantportaal</h2>
+              <p className="text-xs font-semibold text-ink-muted">Verstuur een beveiligde link naar {quote.client?.companyName}</p>
             </div>
           </div>
-          <button onClick={onClose} className="p-2 text-slate-400 hover:text-slate-600 bg-white rounded-lg transition-colors shadow-sm">
+          <button onClick={onClose} className="p-2 text-ink-subtle hover:text-ink-muted bg-white rounded-control transition-colors">
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -106,48 +109,72 @@ export const SendEmailModal: React.FC<SendEmailModalProps> = ({ isOpen, onClose,
         <div className="p-6 overflow-y-auto space-y-5 flex-1">
           {success ? (
             <div className="flex flex-col items-center justify-center py-10 space-y-4">
-              <div className="w-16 h-16 bg-emerald-100 rounded-full flex items-center justify-center text-emerald-500">
+              <div className="w-16 h-16 bg-success-soft rounded-full flex items-center justify-center text-success">
                 <CheckCircle2 className="w-8 h-8" />
               </div>
-              <h3 className="text-xl font-bold text-slate-900">E-mail verstuurd!</h3>
-              <p className="text-sm font-medium text-slate-500 text-center">De e-mail met de portaallink is succesvol naar {to} verzonden.</p>
+              <h3 className="text-base font-semibold text-ink">E-mail verstuurd!</h3>
+              <p className="text-sm font-medium text-ink-muted text-center">De e-mail met de portaallink is succesvol naar {to} verzonden.</p>
             </div>
           ) : (
             <>
               {error && (
-                <div className="p-4 bg-red-50 text-red-600 rounded-xl text-xs font-bold flex items-center gap-2">
+                <div className="p-4 bg-danger-soft text-danger rounded-card text-xs font-semibold flex items-center gap-2">
                   <AlertCircle className="w-4 h-4" />
                   {error}
                 </div>
               )}
               
               <div className="space-y-1.5">
-                <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider ml-1">Aan (Ontvanger)</label>
+                <label className="text-xs font-semibold text-ink-subtle ml-1">Wat meesturen via de link?</label>
+                <div className="grid grid-cols-3 gap-2">
+                  {([
+                    { id: 'both', label: 'Allebei' },
+                    { id: 'presentation', label: 'Alleen Presentatie' },
+                    { id: 'formal', label: 'Alleen Offerte' },
+                  ] as const).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setShareMode(opt.id)}
+                      className={`min-h-11 py-1.5 sm:min-h-9 px-3.5 rounded-control text-sm font-medium border transition-colors cursor-pointer ${
+                        shareMode === opt.id
+                          ? 'bg-ink text-white border-ink'
+                          : 'bg-canvas text-ink-muted border-line hover:bg-selected'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-ink-subtle ml-1">Aan (Ontvanger)</label>
                 <input 
                   type="email" 
                   value={to}
                   onChange={(e) => setTo(e.target.value)}
-                  className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-900 focus:border-[#7b68ee] focus:ring-2 focus:ring-[#7b68ee]/20 transition-all outline-none" 
+                  className="w-full min-h-11 px-3 py-1.5 sm:min-h-9 rounded-control text-sm text-ink border border-line-strong bg-panel outline-none focus:border-ink focus:ring-2 focus:ring-ink/15" 
                 />
               </div>
               
               <div className="space-y-1.5">
-                <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider ml-1">Onderwerp</label>
+                <label className="text-xs font-semibold text-ink-subtle ml-1">Onderwerp</label>
                 <input 
                   type="text" 
                   value={subject}
                   onChange={(e) => setSubject(e.target.value)}
-                  className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-900 focus:border-[#7b68ee] focus:ring-2 focus:ring-[#7b68ee]/20 transition-all outline-none" 
+                  className="w-full min-h-11 px-3 py-1.5 sm:min-h-9 rounded-control text-sm text-ink border border-line-strong bg-panel outline-none focus:border-ink focus:ring-2 focus:ring-ink/15" 
                 />
               </div>
 
               <div className="space-y-1.5 flex-1">
-                <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider ml-1">Bericht (HTML)</label>
+                <label className="text-xs font-semibold text-ink-subtle ml-1">Bericht (HTML)</label>
                 <textarea 
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}
                   rows={8}
-                  className="w-full p-4 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-800 focus:border-[#7b68ee] focus:ring-2 focus:ring-[#7b68ee]/20 transition-all outline-none resize-none"
+                  className="w-full p-4 rounded-control text-sm text-ink resize-none border border-line-strong bg-panel outline-none focus:border-ink focus:ring-2 focus:ring-ink/15"
                 />
               </div>
             </>
@@ -156,14 +183,14 @@ export const SendEmailModal: React.FC<SendEmailModalProps> = ({ isOpen, onClose,
 
         {/* Footer */}
         {!success && (
-          <div className="p-6 border-t border-slate-100 bg-slate-50 rounded-b-2xl flex items-center justify-end gap-3">
-            <button onClick={onClose} className="px-5 py-2.5 rounded-xl text-sm font-bold text-slate-600 hover:bg-slate-200 transition-colors">
+          <div className="p-6 border-t border-line bg-canvas rounded-b-2xl flex items-center justify-end gap-3">
+            <button onClick={onClose} className="px-3.5 min-h-11 py-1.5 sm:min-h-9 rounded-control text-sm font-medium text-ink-muted hover:bg-line-strong transition-colors">
               Annuleren
             </button>
             <button 
               onClick={handleSend}
               disabled={isSending || !to}
-              className="px-6 py-2.5 rounded-xl text-sm font-bold bg-[#7b68ee] text-white hover:bg-[#6a5ad6] transition-all flex items-center gap-2 shadow-lg shadow-[#7b68ee]/20 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="px-3.5 min-h-11 py-1.5 sm:min-h-9 rounded-control text-sm font-medium bg-ink text-white hover:bg-ink/85 transition-colors flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {isSending ? (
                 <>Verzenden...</>

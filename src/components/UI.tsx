@@ -9,23 +9,23 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
   ({ className, variant = 'primary', size = 'md', ...props }, ref) => {
     const variants = {
-      primary: 'bg-[#7b68ee] text-white hover:bg-[#6a5ad6] shadow-sm',
-      secondary: 'bg-white text-[#475569] border border-slate-200 hover:bg-slate-50 shadow-sm',
-      tertiary: 'text-[#7b68ee] hover:bg-[#7b68ee]/5',
-      ghost: 'text-slate-500 hover:text-[#1e293b] hover:bg-slate-100',
+      primary: 'bg-ink text-white hover:bg-ink/85',
+      secondary: 'bg-panel text-ink border border-line-strong hover:bg-hover',
+      tertiary: 'text-ink hover:bg-selected',
+      ghost: 'text-ink-muted hover:text-ink hover:bg-selected',
     };
 
     const sizes = {
-      sm: 'px-3 py-1.5 text-xs',
-      md: 'px-4 py-2 text-sm',
-      lg: 'px-6 py-2.5 text-base',
+      sm: 'min-h-11 sm:min-h-8 px-2.5 py-1 text-sm',
+      md: 'min-h-11 sm:min-h-9 px-3.5 py-1.5 text-sm',
+      lg: 'min-h-11 px-4 py-2 text-sm',
     };
 
     return (
       <button
         ref={ref}
         className={cn(
-          'inline-flex items-center justify-center rounded-md font-semibold transition-all active:scale-95 disabled:opacity-50 disabled:pointer-events-none',
+          'inline-flex items-center justify-center gap-2 rounded-control whitespace-nowrap font-medium transition-colors disabled:opacity-50 disabled:pointer-events-none',
           variants[variant],
           sizes[size],
           className
@@ -45,16 +45,16 @@ export interface BadgeProps extends React.HTMLAttributes<HTMLDivElement> {
 
 export const Badge = ({ className, variant = 'default', children, ...props }: BadgeProps) => {
   const variants = {
-    healthy: 'bg-emerald-100 text-emerald-700',
-    'on-hold': 'bg-slate-100 text-slate-600',
-    review: 'bg-amber-100 text-amber-700',
-    default: 'bg-indigo-100 text-indigo-700',
+    healthy: 'bg-success-soft text-success',
+    'on-hold': 'bg-hover text-ink-muted',
+    review: 'bg-warning-soft text-warning',
+    default: 'bg-info-soft text-info',
   };
 
   return (
     <div
       className={cn(
-        'inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold',
+        'inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium',
         variants[variant],
         className
       )}
@@ -68,7 +68,7 @@ export const Badge = ({ className, variant = 'default', children, ...props }: Ba
 export const Card = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
   <div
     className={cn(
-      'bg-white p-6 rounded-lg border border-slate-200 shadow-sm transition-all duration-200',
+      'bg-white p-6 rounded-card border border-line transition-colors duration-200',
       className
     )}
     {...props}

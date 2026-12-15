@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { formatDate } from '../lib/utils';
 import { Calendar as CalendarIcon, Clock, MapPin, Search } from 'lucide-react';
 import { Card, Badge, Button } from './UI';
 import { Meeting } from '../types';
@@ -147,8 +148,8 @@ export const Agenda = () => {
   const renderMeetingList = (list: Meeting[]) => {
     if (list.length === 0) {
       return (
-        <div className="py-12 text-center bg-white rounded-3xl border border-black/5 shadow-sm">
-          <p className="text-slate-400 font-medium text-sm">Geen meetings gevonden.</p>
+        <div className="py-12 text-center bg-white rounded-card border border-line">
+          <p className="text-ink-subtle font-medium text-sm">Geen meetings gevonden.</p>
         </div>
       );
     }
@@ -161,26 +162,26 @@ export const Agenda = () => {
           return (
             <Card 
               key={meeting.id} 
-              className="p-0 overflow-hidden hover:shadow-md transition-all cursor-pointer border-none ring-1 ring-black/5 group"
+              className="p-0 overflow-hidden transition-colors cursor-pointer group"
               onClick={() => handleOpenDrawer(meeting)}
             >
               <div className="flex flex-col md:flex-row">
                 {/* Date & Time Block */}
-                <div className="bg-slate-50 p-6 md:w-48 flex flex-col justify-center border-b md:border-b-0 md:border-r border-black/5 group-hover:bg-[#7b68ee]/5 transition-colors">
+                <div className="bg-canvas p-6 md:w-48 flex flex-col justify-center border-b md:border-b-0 md:border-r border-line group-hover:bg-selected transition-colors">
                   <div className="flex items-center gap-2 mb-1">
-                    <CalendarIcon size={14} className="text-[#7b68ee]" />
-                    <span className="text-xs font-bold text-slate-500">{meeting.date}</span>
+                    <CalendarIcon size={14} className="text-ink" />
+                    <span className="text-xs font-semibold text-ink-muted">{formatDate(meeting.date)}</span>
                   </div>
                   <div className="flex items-center gap-2">
-                    <Clock size={14} className="text-slate-400" />
-                    <span className="text-sm font-bold text-slate-900">{meeting.time} ({meeting.duration}m)</span>
+                    <Clock size={14} className="text-ink-subtle" />
+                    <span className="text-sm font-semibold text-ink">{meeting.time} ({meeting.duration}m)</span>
                   </div>
                 </div>
 
                 {/* Content Block */}
                 <div className="p-6 flex-1 flex flex-col justify-center">
                   <div className="flex items-start justify-between gap-4 mb-2">
-                    <h3 className="text-base font-bold text-slate-900 group-hover:text-[#7b68ee] transition-colors">
+                    <h3 className="text-base font-semibold text-ink transition-colors">
                       {meeting.title}
                     </h3>
                     <Badge variant={meeting.status === 'Voltooid' ? 'healthy' : meeting.status === 'Gepland' ? 'default' : 'on-hold'}>
@@ -188,10 +189,10 @@ export const Agenda = () => {
                     </Badge>
                   </div>
                   
-                  <div className="flex flex-wrap items-center gap-4 text-xs font-medium text-slate-500">
+                  <div className="flex flex-wrap items-center gap-4 text-xs font-medium text-ink-muted">
                     {client && (
                       <span className="flex items-center gap-1.5">
-                        <span className="w-1.5 h-1.5 rounded-full bg-[#7b68ee]"></span>
+                        <span className="w-1.5 h-1.5 rounded-full bg-ink"></span>
                         Klant: {client.name}
                       </span>
                     )}
@@ -200,7 +201,7 @@ export const Agenda = () => {
                       {meeting.location}
                     </span>
                     {meeting.attachments && meeting.attachments.length > 0 && (
-                      <span className="flex items-center gap-1.5 text-[#7b68ee] bg-[#7b68ee]/10 px-2 py-0.5 rounded-md">
+                      <span className="flex items-center gap-1.5 text-ink bg-selected px-2 py-0.5 rounded-md">
                         {meeting.attachments.length} {meeting.attachments.length === 1 ? 'bijlage' : 'bijlagen'}
                       </span>
                     )}
@@ -215,41 +216,41 @@ export const Agenda = () => {
   };
 
   return (
-    <div className="space-y-10 pb-20">
+    <div className="space-y-6">
       <header className="flex flex-col md:flex-row md:items-end justify-between gap-6">
         <div className="space-y-2">
-          <h1 className="text-3xl font-bold text-slate-900">Agenda & Meetings</h1>
-          <p className="text-slate-500 font-medium">Beheer je afspraken en koppel direct notities aan je klanten.</p>
+          <h1 className="text-2xl font-semibold text-ink">Agenda & Meetings</h1>
+          <p className="text-ink-muted">Beheer je afspraken en koppel direct notities aan je klanten.</p>
         </div>
       </header>
 
       {/* Filter Bar */}
-      <div className="flex flex-col md:flex-row gap-4 items-center bg-white p-2 rounded-[2rem] shadow-sm border border-black/5">
+      <div className="flex flex-col md:flex-row gap-4 items-center bg-white p-2 rounded-card border border-line">
         <div className="relative flex-1 w-full">
-          <Search className="absolute left-6 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
+          <Search className="absolute left-6 top-1/2 -translate-y-1/2 text-ink-subtle" size={18} />
           <input 
             type="text" 
             placeholder="Zoek een afspraak..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full bg-transparent border-none pl-14 pr-6 py-4 text-sm font-semibold outline-none focus:ring-0 placeholder:font-normal placeholder:text-slate-400"
+            className="w-full bg-transparent border-none pl-14 pr-6 py-4 text-sm font-semibold outline-none focus:ring-0 placeholder:font-normal placeholder:text-ink-subtle"
           />
         </div>
         
       </div>
 
-      <div className="space-y-12">
+      <div className="space-y-6">
         <section>
-          <h2 className="text-lg font-bold text-slate-800 mb-6 flex items-center gap-2">
-            <CalendarIcon size={20} className="text-[#7b68ee]" />
+          <h2 className="text-base font-semibold text-ink mb-6 flex items-center gap-2">
+            <CalendarIcon size={20} className="text-ink" />
             Aankomende Afspraken
           </h2>
           {renderMeetingList(upcomingMeetings)}
         </section>
 
         <section>
-          <h2 className="text-lg font-bold text-slate-800 mb-6 flex items-center gap-2">
-            <Clock size={20} className="text-slate-400" />
+          <h2 className="text-base font-semibold text-ink mb-6 flex items-center gap-2">
+            <Clock size={20} className="text-ink-subtle" />
             Afgelopen Afspraken
           </h2>
           {renderMeetingList(pastMeetings)}

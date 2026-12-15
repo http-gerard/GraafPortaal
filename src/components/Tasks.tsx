@@ -1,12 +1,13 @@
 import * as React from 'react';
-import { CheckCircle, Clock, Circle, MoreHorizontal, Filter, SortAsc, X, Info, ChevronRight, Users, User, UserCircle, PlusCircle, Trash2, Edit2 } from 'lucide-react';
+import { Plus, CheckCircle, Clock, Circle, MoreHorizontal, Filter, SortAsc, X, Info, ChevronRight, Users, User, UserCircle, PlusCircle, Trash2, Edit2 } from 'lucide-react';
 import { Card, Badge, Button } from './UI';
 import { useDatabase } from '../contexts/DatabaseContext';
 import { supabase } from '../lib/supabase';
-import { cn } from '../lib/utils';
+import { cn, formatDate } from '../lib/utils';
 import { Task, TaskStatus, TeamMember } from '../types';
 import { motion, AnimatePresence } from 'motion/react';
 import { TaskDetailOverlay } from './TaskDetailOverlay';
+import { fetchPortalState } from '../lib/portalApi';
 
 export const Tasks = ({ 
   onNavigateToProject, 
@@ -23,6 +24,24 @@ export const Tasks = ({
   const [tasks, setTasks] = React.useState<Task[]>(dbTasks);
   React.useEffect(() => setTasks(dbTasks), [dbTasks]);
   const [selectedAssigneeId, setSelectedAssigneeId] = React.useState<string | 'all'>('all');
+  const [taskPhases, setTaskPhases] = React.useState<Record<string, string>>({});
+
+  React.useEffect(() => {
+    fetchPortalState()
+      .then((s) => setTaskPhases(s.taskPhases || {}))
+      .catch(() => {});
+  }, [dbTasks]);
+
+  const handlePhaseChange = async (e: React.ChangeEvent<HTMLSelectElement>, taskId: string) => {
+    e.stopPropagation();
+    const nextPhase = e.target.value;
+    setTaskPhases((prev) => ({ ...prev, [taskId]: nextPhase }));
+    await fetch('/api/portal/task-phase', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ taskId, phase: nextPhase }),
+    }).catch(() => {});
+  };
 
   const filteredByType = tasks.filter((t) => taskType === 'Alle' || (t.type || 'Extern') === taskType);
   const filteredByAssignee = filteredByType.filter(t => 
@@ -81,45 +100,76 @@ export const Tasks = ({
   };
 
   const TaskTable = ({ taskList }: { taskList: Task[] }) => (
-    <Card className="p-0 overflow-hidden shadow-sm border-none ring-1 ring-black/5 w-full">
+    <Card className="p-0 overflow-hidden w-full">
       <div className="overflow-x-auto w-full">
         <table className="w-full text-left border-collapse whitespace-nowrap min-w-[800px]">
           <thead>
-            <tr className="bg-[#f1f5f9]/50">
+            <tr className="bg-canvas border-b border-line">
               <th className="w-1 px-0"></th>
-              <th className="px-4 py-3 text-[10px] text-slate-500 font-bold uppercase tracking-wider w-1/3">Taaknaam</th>
-              <th className="px-4 py-3 text-[10px] text-slate-500 font-bold uppercase tracking-wider w-1/4">Gekoppeld aan</th>
-              <th className="px-4 py-3 text-[10px] text-slate-500 font-bold uppercase tracking-wider w-[120px]">Uitvoerende</th>
-              <th className="px-4 py-3 text-[10px] text-slate-500 font-bold uppercase tracking-wider w-[100px]">Deadline</th>
-              <th className="px-4 py-3 w-[100px]"></th>
+              <th className="px-4 py-3 text-xs text-ink-muted font-semibold w-1/4">Taaknaam</th>
+              <th className="px-4 py-3 text-xs text-ink-muted font-semibold w-[130px]">Fase</th>
+              <th className="px-4 py-3 text-xs text-ink-muted font-semibold w-[100px]">Prioriteit</th>
+              <th className="px-4 py-3 text-xs text-ink-muted font-semibold w-1/6">Gekoppeld aan</th>
+              <th className="px-4 py-3 text-xs text-ink-muted font-semibold w-[110px]">Uitvoerende</th>
+              <th className="px-4 py-3 text-xs text-ink-muted font-semibold w-[100px]">Deadline</th>
+              <th className="px-4 py-3 w-[90px]"></th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-[#e6e8ea]">
+          <tbody className="divide-y divide-line">
             {taskList.map((task) => {
               const entity = getLinkedEntity(task);
               const statusColor = 
-                task.status === 'Te Doen' ? 'bg-red-500' : 
-                task.status === 'In Uitvoering' ? 'bg-orange-500' : 
-                'bg-[#7b68ee]';
+                task.status === 'Te Doen' ? 'bg-line-strong' : 
+                task.status === 'In Uitvoering' ? 'bg-warning' : 
+                'bg-ink';
 
               return (
                 <tr 
                   key={task.id} 
-                  className="group hover:bg-[#f1f5f9]/80 transition-all duration-150 cursor-pointer"
+                  className="group hover:bg-hover transition-colors duration-150 cursor-pointer"
                   onClick={() => setSelectedTask(task)}
                 >
                   <td className={cn("w-1 p-0 transition-colors", statusColor)}></td>
                   <td className="px-4 py-3 overflow-hidden">
                     <div className="flex items-center gap-3 truncate">
-                      <CheckCircle size={18} className={cn("flex-shrink-0 transition-colors", task.status === 'Klaar' ? "text-[#7b68ee]" : "text-slate-300 group-hover:text-[#7b68ee]")} />
-                      <span className={cn("font-semibold text-sm truncate", task.status === 'Klaar' ? "text-slate-400 line-through" : "text-slate-900")}>{task.name}</span>
+                      <CheckCircle size={18} className={cn("flex-shrink-0 transition-colors", task.status === 'Klaar' ? "text-ink" : "text-ink-subtle group-hover:text-ink")} />
+                      <div className="min-w-0">
+                        <span className={cn("font-semibold text-sm truncate block", task.status === 'Klaar' ? "text-ink-subtle line-through" : "text-ink")}>{task.name}</span>
+                        {task.description && <span className="text-xs text-ink-subtle truncate block max-w-[240px]">{task.description}</span>}
+                      </div>
                     </div>
+                  </td>
+                  <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
+                    <select
+                      value={task.status}
+                      onChange={(e) => handleStatusChange(task.id, e.target.value as TaskStatus)}
+                      className={cn(
+                        "border rounded-control px-2.5 py-1 text-xs font-semibold cursor-pointer",
+                        task.status === 'Te Doen' ? "bg-hover border-line-strong text-ink-muted" :
+                        task.status === 'In Uitvoering' ? "bg-warning-soft border-warning/25 text-warning" :
+                        "bg-success-soft border-success/25 text-success"
+                      )}
+                    >
+                      <option value="Te Doen">Nog starten</option>
+                      <option value="In Uitvoering">Bezig</option>
+                      <option value="Klaar">Afgerond</option>
+                    </select>
+                  </td>
+                  <td className="px-4 py-3">
+                    <span className={cn(
+                      "px-2 py-0.5 rounded-md text-xs font-semibold",
+                      task.priority === 'Hoog' ? "bg-danger-soft text-danger" :
+                      task.priority === 'Laag' ? "bg-hover text-ink-muted" :
+                      "bg-warning-soft text-warning"
+                    )}>
+                      {task.priority || 'Gemiddeld'}
+                    </span>
                   </td>
                   <td className="px-4 py-3 overflow-hidden">
                     <div className="flex items-center gap-2 truncate">
-                      <Badge variant="default" className="text-[9px] shrink-0 truncate max-w-[120px]">{entity.name}</Badge>
+                      <Badge variant="default" className="text-xs shrink-0 truncate max-w-[120px]">{entity.name}</Badge>
                       {entity.client && (
-                        <span className="text-[9px] font-bold text-slate-400 truncate">
+                        <span className="text-xs font-semibold text-ink-subtle truncate">
                           {entity.client}
                         </span>
                       )}
@@ -127,24 +177,24 @@ export const Tasks = ({
                   </td>
                   <td className="px-4 py-3 overflow-hidden">
                     <div className="flex items-center gap-2 truncate">
-                      <span className="text-xs text-slate-500 font-bold truncate">
-                        {task.assignee?.name.split(' ')[0] || 'Unassigned'}
+                      <span className="text-xs text-ink-muted font-semibold truncate">
+                        {task.assignee?.name.split(' ')[0] || 'Niemand'}
                       </span>
                     </div>
                   </td>
-                  <td className="px-4 py-3 text-slate-500 text-sm font-medium">{task.dueDate}</td>
+                  <td className="px-4 py-3 text-ink-muted text-sm font-medium">{formatDate(task.dueDate)}</td>
                   <td className="px-4 py-3 text-right">
                     <div className="flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                       <button 
                         onClick={(e) => handleEditTask(e, task)}
-                        className="p-1.5 text-slate-400 hover:text-[#7b68ee] hover:bg-slate-100 rounded-md transition-colors"
+                        className="p-1.5 text-ink-subtle hover:text-ink hover:bg-selected rounded-control transition-colors"
                         title="Taak bewerken"
                       >
                         <Edit2 size={16} />
                       </button>
                       <button 
                         onClick={(e) => handleDeleteTask(e, task.id)}
-                        className="p-1.5 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-md transition-colors"
+                        className="p-1.5 text-ink-subtle hover:text-danger hover:bg-danger-soft rounded-control transition-colors"
                         title="Taak verwijderen"
                       >
                         <Trash2 size={16} />
@@ -164,19 +214,18 @@ export const Tasks = ({
     <div className="space-y-6">
       <header className="flex justify-between items-start">
         <div className="flex flex-col gap-2">
-          <span className="text-[#7b68ee] font-bold tracking-[0.2em] text-[10px]">Werkstroom Beheer</span>
-          <h1 className="text-5xl font-bold text-slate-900 leading-none mb-2">Takenoverzicht</h1>
+          <h1 className="text-2xl font-semibold text-ink leading-none mb-2">Taken</h1>
           <div className="flex items-center gap-2">
-            <span className="flex h-2 w-2 rounded-full bg-[#2dd4bf]"></span>
-            <p className="text-slate-500 font-medium text-sm">
+            <span className="flex h-2 w-2 rounded-full bg-success"></span>
+            <p className="text-ink-muted text-sm">
               {(toStartTasks.length + inProgressTasks.length)} openstaande {taskType === 'Alle' ? 'taken' : taskType === 'Extern' ? 'externe taken' : 'interne taken'}
             </p>
           </div>
         </div>
         {onAddTask && (
-          <Button onClick={onAddTask} className="gap-3 shadow-xl">
-            <PlusCircle size={20} />
-            Nieuwe Taak
+          <Button onClick={onAddTask} className="gap-3">
+            <Plus size={16} />
+            Nieuwe taak
           </Button>
         )}
       </header>
@@ -184,33 +233,33 @@ export const Tasks = ({
       <section>
         <div className="flex flex-wrap items-center gap-4">
           {/* Assignee Filter */}
-            <div className="flex items-center gap-1 bg-white p-1.5 rounded-2xl border border-black/5 shadow-sm overflow-x-auto max-w-full no-scrollbar">
+            <div className="flex items-center gap-1 bg-white p-1.5 rounded-card border border-line overflow-x-auto max-w-full no-scrollbar">
               <button
                 onClick={() => setSelectedAssigneeId('all')}
                 className={cn(
-                  "px-4 py-2 rounded-xl text-[10px] font-bold   transition-all whitespace-nowrap",
+                  "px-3.5 min-h-11 py-1.5 sm:min-h-9 rounded-control text-xs font-medium transition-colors whitespace-nowrap",
                   selectedAssigneeId === 'all' 
-                    ? "bg-slate-900 text-white" 
-                    : "text-slate-400 hover:text-slate-900 hover:bg-slate-50"
+                    ? "bg-selected text-ink" 
+                    : "text-ink-subtle hover:text-ink hover:bg-hover"
                 )}
               >
                 Iedereen
               </button>
-              <div className="w-px h-4 bg-black/5 mx-1" />
+              <div className="w-px h-4 bg-line mx-1" />
               {teamMembers.map((member) => (
                 <button
                   key={member.id}
                   onClick={() => setSelectedAssigneeId(member.id)}
                   className={cn(
-                    "flex items-center gap-2 px-3 py-1.5 rounded-xl transition-all whitespace-nowrap group",
+                    "flex items-center gap-2 px-3.5 min-h-11 py-1.5 sm:min-h-9 rounded-control transition-colors whitespace-nowrap group",
                     selectedAssigneeId === member.id 
-                      ? "bg-[#7b68ee]/10 text-[#7b68ee] ring-1 ring-[#7b68ee]/20" 
-                      : "text-slate-400 hover:text-slate-900"
+                      ? "bg-selected text-ink ring-1 ring-ink/15" 
+                      : "text-ink-subtle hover:text-ink"
                   )}
                   title={member.name}
                 >
 
-                  <span className="text-[10px] font-bold">
+                  <span className="text-xs font-semibold">
                     {member.id === '1' ? 'Ik' : member.name.split(' ')[0]}
                   </span>
                 </button>
@@ -218,12 +267,12 @@ export const Tasks = ({
             </div>
 
             {/* Type Filter */}
-            <div className="flex items-center bg-[#f1f5f9] p-1 rounded-xl border border-black/5 shadow-inner">
+            <div className="flex items-center gap-1 bg-panel p-1 rounded-card border border-line">
               <button
                 onClick={() => setTaskType('Alle')}
                 className={cn(
-                  "px-6 py-2 rounded-lg text-[10px] font-bold   transition-all",
-                  taskType === 'Alle' ? "bg-white text-[#7b68ee] shadow-sm" : "text-slate-500 hover:text-[#7b68ee]"
+                  "px-3.5 min-h-11 py-1.5 sm:min-h-9 rounded-control text-xs font-medium transition-colors",
+                  taskType === 'Alle' ? "bg-selected text-ink" : "text-ink-muted hover:text-ink"
                 )}
               >
                 Alle
@@ -231,8 +280,8 @@ export const Tasks = ({
               <button
                 onClick={() => setTaskType('Extern')}
                 className={cn(
-                  "px-6 py-2 rounded-lg text-[10px] font-bold   transition-all",
-                  taskType === 'Extern' ? "bg-white text-[#7b68ee] shadow-sm" : "text-slate-500 hover:text-[#7b68ee]"
+                  "px-3.5 min-h-11 py-1.5 sm:min-h-9 rounded-control text-xs font-medium transition-colors",
+                  taskType === 'Extern' ? "bg-selected text-ink" : "text-ink-muted hover:text-ink"
                 )}
               >
                 Extern
@@ -240,8 +289,8 @@ export const Tasks = ({
               <button
                 onClick={() => setTaskType('Intern')}
                 className={cn(
-                  "px-6 py-2 rounded-lg text-[10px] font-bold   transition-all",
-                  taskType === 'Intern' ? "bg-white text-[#7b68ee] shadow-sm" : "text-slate-500 hover:text-[#7b68ee]"
+                  "px-3.5 min-h-11 py-1.5 sm:min-h-9 rounded-control text-xs font-medium transition-colors",
+                  taskType === 'Intern' ? "bg-selected text-ink" : "text-ink-muted hover:text-ink"
                 )}
               >
                 Intern
@@ -250,11 +299,11 @@ export const Tasks = ({
           </div>
       </section>
 
-      <div className="space-y-12">
+      <div className="space-y-6">
         {toStartTasks.length > 0 && (
           <div className="space-y-4">
-            <div className="flex items-center gap-6 pb-2 border-b border-black/5">
-              <h3 className="text-[10px] font-bold text-red-500">Te Starten</h3>
+            <div className="flex items-center gap-6 pb-2 border-b border-line">
+              <h3 className="text-sm font-semibold text-ink">Nog starten</h3>
             </div>
             <TaskTable taskList={toStartTasks} />
           </div>
@@ -262,8 +311,8 @@ export const Tasks = ({
 
         {inProgressTasks.length > 0 && (
           <div className="space-y-4">
-            <div className="flex items-center gap-6 pb-2 border-b border-black/5">
-              <h3 className="text-[10px] font-bold text-orange-500">Bezig</h3>
+            <div className="flex items-center gap-6 pb-2 border-b border-line">
+              <h3 className="text-sm font-semibold text-ink">Bezig</h3>
             </div>
             <TaskTable taskList={inProgressTasks} />
           </div>
@@ -271,8 +320,8 @@ export const Tasks = ({
 
         {completedTasks.length > 0 && (
           <div className="space-y-4">
-            <div className="flex items-center gap-6 pb-2 border-b border-black/5">
-              <h3 className="text-[10px] font-bold text-[#7b68ee]">Afgerond</h3>
+            <div className="flex items-center gap-6 pb-2 border-b border-line">
+              <h3 className="text-sm font-semibold text-ink">Afgerond</h3>
             </div>
             <div className="opacity-70">
               <TaskTable taskList={completedTasks} />
@@ -281,8 +330,8 @@ export const Tasks = ({
         )}
 
         {toStartTasks.length === 0 && inProgressTasks.length === 0 && completedTasks.length === 0 && (
-          <div className="bg-white rounded-xl p-12 text-center border border-black/5">
-            <p className="text-slate-400 text-sm italic">Geen taken gevonden in deze selectie.</p>
+          <div className="bg-white rounded-card p-6 text-center border border-line">
+            <p className="text-ink-subtle text-sm">Geen taken gevonden in deze selectie.</p>
           </div>
         )}
       </div>

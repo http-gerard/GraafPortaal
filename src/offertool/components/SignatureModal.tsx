@@ -120,7 +120,7 @@ export const SignatureModal: React.FC<SignatureModalProps> = ({
       particleCount: 80,
       spread: 70,
       origin: { y: 0.6 },
-      colors: ['#7b68ee', 'slate-900', '#3B82F6', '#10B981', '#F59E0B']
+      colors: ['#c1ed00', '#14160f', '#e5e7e0']
     });
 
     // 2. Left and right cannons
@@ -130,14 +130,14 @@ export const SignatureModal: React.FC<SignatureModalProps> = ({
         angle: 60,
         spread: 55,
         origin: { x: 0 },
-        colors: ['#7b68ee', 'slate-900', '#BAF800']
+        colors: ['#c1ed00', '#14160f']
       });
       confetti({
         particleCount: 50,
         angle: 120,
         spread: 55,
         origin: { x: 1 },
-        colors: ['#7b68ee', 'slate-900', '#BAF800']
+        colors: ['#c1ed00', '#14160f']
       });
     }, 250);
   };
@@ -236,18 +236,18 @@ export const SignatureModal: React.FC<SignatureModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in">
-      <div className="bg-white border border-slate-200 rounded-md w-full max-w-xl max-h-[92vh] flex flex-col shadow-lg overflow-hidden">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 animate-in fade-in">
+      <div className="bg-white border border-line rounded-md w-full max-w-xl max-h-[92vh] flex flex-col overflow-hidden">
         
         {/* Modal Top Bar */}
-        <div className="p-5 border-b border-slate-200 flex items-center justify-between bg-slate-900 text-white">
+        <div className="p-5 border-b border-line flex items-center justify-between bg-panel text-ink">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-lg bg-[#7b68ee] flex items-center justify-center text-white shadow-sm">
+            <div className="w-10 h-10 rounded-control bg-selected flex items-center justify-center text-ink">
               <ShieldCheck className="w-5 h-5" />
             </div>
             <div>
               <h2 className="text-sm font-semibold">Digitaal Ondertekenen & Akkoord</h2>
-              <p className="text-[11px] text-slate-300">
+              <p className="text-xs text-ink-muted">
                 Offerte {quote.quoteNumber} • {quote.client.companyName}
               </p>
             </div>
@@ -255,7 +255,7 @@ export const SignatureModal: React.FC<SignatureModalProps> = ({
 
           <button
             onClick={onClose}
-            className="p-2 rounded-md text-slate-400 hover:text-white hover:bg-[#6a5ad6] transition-colors cursor-pointer"
+            className="p-2 rounded-control text-ink-muted hover:text-ink hover:bg-hover transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -267,14 +267,14 @@ export const SignatureModal: React.FC<SignatureModalProps> = ({
           {!isSuccessCelebration ? (
             <>
               {/* Proposal Mini-Summary */}
-              <div className="p-4 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-between text-xs">
+              <div className="p-4 rounded-card bg-canvas border border-line flex items-center justify-between text-xs">
                 <div>
-                  <span className="text-[10px] font-semibold text-slate-500 block">Project:</span>
-                  <span className="font-bold text-[#1e293b]">{quote.projectName}</span>
+                  <span className="text-xs font-semibold text-ink-muted block">Project:</span>
+                  <span className="font-semibold text-ink">{quote.projectName}</span>
                 </div>
                 <div className="text-right">
-                  <span className="text-[10px] font-semibold text-slate-500 block">Investering:</span>
-                  <span className="font-semibold text-white font-mono">
+                  <span className="text-xs font-semibold text-ink-muted block">Investering:</span>
+                  <span className="font-semibold text-white tabular-nums">
                     € {(quote.items || [])
                       .filter(i => i.selected && i.billingType === 'one_off')
                       .reduce((acc, c) => acc + ((Number(c.price) || 0) * (Number(c.quantity) || 1)), 0)
@@ -286,34 +286,34 @@ export const SignatureModal: React.FC<SignatureModalProps> = ({
               {/* Signer Contact Inputs */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                 <div className="space-y-1">
-                  <label className="font-bold text-[#1e293b]">Naam ondertekenaar *</label>
+                  <label className="font-semibold text-ink">Naam ondertekenaar *</label>
                   <input
                     type="text"
                     value={signerName}
                     onChange={(e) => setSignerName(e.target.value)}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-md text-xs text-[#1e293b] focus:bg-white focus:outline-none focus:border-slate-900"
+                    className="w-full px-3 min-h-11 py-1.5 sm:min-h-9 rounded-control text-sm text-ink border border-line-strong bg-panel outline-none focus:border-ink focus:ring-2 focus:ring-ink/15"
                     placeholder="bijv. Mark Vanderstraeten"
                   />
                 </div>
 
                 <div className="space-y-1">
-                  <label className="font-bold text-[#1e293b]">Functie / Rol</label>
+                  <label className="font-semibold text-ink">Functie / Rol</label>
                   <input
                     type="text"
                     value={signerJobTitle}
                     onChange={(e) => setSignerJobTitle(e.target.value)}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-md text-xs text-[#1e293b] focus:bg-white focus:outline-none focus:border-slate-900"
+                    className="w-full px-3 min-h-11 py-1.5 sm:min-h-9 rounded-control text-sm text-ink border border-line-strong bg-panel outline-none focus:border-ink focus:ring-2 focus:ring-ink/15"
                     placeholder="bijv. Zaakvoerder"
                   />
                 </div>
 
                 <div className="sm:col-span-2 space-y-1">
-                  <label className="font-bold text-[#1e293b]">E-mailadres voor PDF bevestiging *</label>
+                  <label className="font-semibold text-ink">E-mailadres voor PDF bevestiging *</label>
                   <input
                     type="email"
                     value={signerEmail}
                     onChange={(e) => setSignerEmail(e.target.value)}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-md text-xs text-[#1e293b] focus:bg-white focus:outline-none focus:border-slate-900"
+                    className="w-full px-3 min-h-11 py-1.5 sm:min-h-9 rounded-control text-sm text-ink border border-line-strong bg-panel outline-none focus:border-ink focus:ring-2 focus:ring-ink/15"
                     placeholder="email@bedrijf.be"
                   />
                 </div>
@@ -322,15 +322,15 @@ export const SignatureModal: React.FC<SignatureModalProps> = ({
               {/* Signature Mode Selector */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <label className="text-xs font-semibold text-[#1e293b]">
+                  <label className="text-xs font-semibold text-ink">
                     Handtekening:
                   </label>
-                  <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-lg border border-slate-200">
+                  <div className="flex items-center gap-1 bg-hover p-0.5 rounded-control border border-line">
                     <button
                       type="button"
                       onClick={() => setSignMode('draw')}
-                      className={`px-2.5 py-1 text-[11px] font-bold rounded-md transition-all ${
-                        signMode === 'draw' ? 'bg-white text-white shadow-xs' : 'text-slate-500'
+                      className={`px-2.5 py-1 text-xs font-medium rounded-control transition-colors ${
+                        signMode === 'draw' ? 'bg-white text-white' : 'text-ink-muted'
                       }`}
                     >
                       <PenTool className="w-3 h-3 inline mr-1" />
@@ -339,8 +339,8 @@ export const SignatureModal: React.FC<SignatureModalProps> = ({
                     <button
                       type="button"
                       onClick={() => setSignMode('type')}
-                      className={`px-2.5 py-1 text-[11px] font-bold rounded-md transition-all ${
-                        signMode === 'type' ? 'bg-white text-white shadow-xs' : 'text-slate-500'
+                      className={`px-2.5 py-1 text-xs font-medium rounded-control transition-colors ${
+                        signMode === 'type' ? 'bg-white text-white' : 'text-ink-muted'
                       }`}
                     >
                       <Type className="w-3 h-3 inline mr-1" />
@@ -352,7 +352,7 @@ export const SignatureModal: React.FC<SignatureModalProps> = ({
                 {/* Draw Mode */}
                 {signMode === 'draw' ? (
                   <div className="space-y-1.5">
-                    <div className="relative border-2 border-dashed border-slate-300 rounded-lg bg-[#FCFCFD] overflow-hidden">
+                    <div className="relative border-2 border-dashed border-line-strong rounded-control bg-canvas overflow-hidden">
                       <canvas
                         ref={canvasRef}
                         width={500}
@@ -367,7 +367,7 @@ export const SignatureModal: React.FC<SignatureModalProps> = ({
                         onTouchEnd={stopDrawing}
                       />
                       {!hasDrawn && (
-                        <div className="absolute inset-0 flex items-center justify-center pointer-events-none text-xs text-slate-500">
+                        <div className="absolute inset-0 flex items-center justify-center pointer-events-none text-xs text-ink-muted">
                           Plaats hier uw handtekening met muis of vinger
                         </div>
                       )}
@@ -377,7 +377,7 @@ export const SignatureModal: React.FC<SignatureModalProps> = ({
                       <button
                         type="button"
                         onClick={clearCanvas}
-                        className="text-[11px] text-slate-500 hover:text-rose-600 font-bold flex items-center gap-1 cursor-pointer"
+                        className="text-xs text-ink-muted hover:text-danger font-medium flex items-center gap-1 cursor-pointer"
                       >
                         <Eraser className="w-3 h-3" />
                         <span>Wissen</span>
@@ -386,11 +386,11 @@ export const SignatureModal: React.FC<SignatureModalProps> = ({
                   </div>
                 ) : (
                   /* Type Mode */
-                  <div className="p-4 rounded-lg border-2 border-dashed border-slate-300 bg-[#FCFCFD] text-center space-y-2">
-                    <div className={`text-2xl italic tracking-wide text-slate-900 font-serif py-2 min-h-[48px]`}>
+                  <div className="p-4 rounded-card border-2 border-dashed border-line-strong bg-canvas text-center space-y-2">
+                    <div className={`text-2xl italic text-ink font-serif py-2 min-h-[48px]`}>
                       {signerName || 'Uw Handtekening'}
                     </div>
-                    <span className="text-[10px] text-slate-500 block">
+                    <span className="text-xs text-ink-muted block">
                       Gevalideerde elektronische weergave namens {quote.client.companyName}
                     </span>
                   </div>
@@ -398,15 +398,15 @@ export const SignatureModal: React.FC<SignatureModalProps> = ({
               </div>
 
               {/* Terms Acceptance Checkbox */}
-              <div className="pt-2 border-t border-slate-200">
+              <div className="pt-2 border-t border-line">
                 <label className="flex items-start gap-2.5 cursor-pointer select-none">
                   <input
                     type="checkbox"
                     checked={termsAccepted}
                     onChange={(e) => setTermsAccepted(e.target.checked)}
-                    className="w-4 h-4 mt-0.5 rounded text-white focus:ring-[#7b68ee] accent-slate-900"
+                    className="w-4 h-4 mt-0.5 rounded-control text-white focus:ring-ink/15 accent-ink"
                   />
-                  <span className="text-xs text-[#1e293b] leading-relaxed">
+                  <span className="text-xs text-ink leading-relaxed">
                     Ik verklaar bevoegd te zijn namens <strong>{quote.client.companyName}</strong> en ga akkoord met de specificaties in offerte <strong>{quote.quoteNumber}</strong> en de algemene voorwaarden van Studio Graaf.
                   </span>
                 </label>
@@ -415,36 +415,36 @@ export const SignatureModal: React.FC<SignatureModalProps> = ({
           ) : (
             /* Celebration Screen */
             <div className="text-center py-6 space-y-5 animate-in zoom-in-95">
-              <div className="w-16 h-16 rounded-md bg-[#7b68ee] text-white flex items-center justify-center mx-auto shadow-lg animate-bounce">
+              <div className="w-16 h-16 rounded-md bg-ink text-white flex items-center justify-center mx-auto animate-bounce">
                 <Sparkles className="w-8 h-8 fill-current" />
               </div>
 
               <div>
-                <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full border border-emerald-200">
+                <span className="text-xs font-semibold text-success bg-success-soft px-3 py-1 rounded-md border border-success/25">
                   Officiële Goedkeuring
                 </span>
-                <h3 className="text-xl font-semibold text-[#1e293b] mt-2">
+                <h3 className="text-base font-semibold text-ink mt-2">
                   Gefeliciteerd! De offerte is goedgekeurd.
                 </h3>
-                <p className="text-xs text-slate-500 mt-1 max-w-md mx-auto">
+                <p className="text-xs text-ink-muted mt-1 max-w-md mx-auto">
                   Het project <strong>{quote.projectName}</strong> is succesvol vastgelegd. De automatische workflows zijn direct in gang gezet.
                 </p>
               </div>
 
               {/* Automated Notifications Confirmation Box */}
-              <div className="p-4 rounded-lg bg-slate-50 border border-slate-200 text-left text-xs space-y-2.5 max-w-md mx-auto">
-                <div className="flex items-center gap-2 text-emerald-800 font-bold">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+              <div className="p-4 rounded-card bg-canvas border border-line text-left text-xs space-y-2.5 max-w-md mx-auto">
+                <div className="flex items-center gap-2 text-success font-semibold">
+                  <CheckCircle2 className="w-4 h-4 text-success shrink-0" />
                   <span>Notificatie verzonden naar Studio Graaf (warre@studio-graaf.be)</span>
                 </div>
 
-                <div className="flex items-center gap-2 text-emerald-800 font-bold">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                <div className="flex items-center gap-2 text-success font-semibold">
+                  <CheckCircle2 className="w-4 h-4 text-success shrink-0" />
                   <span>Ondertekende PDF verstuurd naar {signerEmail}</span>
                 </div>
 
-                <div className="flex items-center gap-2 text-[#1e293b] font-medium pt-1 border-t border-slate-200">
-                  <ShieldCheck className="w-4 h-4 text-slate-500 shrink-0" />
+                <div className="flex items-center gap-2 text-ink font-medium pt-1 border-t border-line">
+                  <ShieldCheck className="w-4 h-4 text-ink-muted shrink-0" />
                   <span>Digitale handtekening geverifieerd op {new Date().toLocaleDateString('nl-BE')}</span>
                 </div>
               </div>
@@ -455,7 +455,7 @@ export const SignatureModal: React.FC<SignatureModalProps> = ({
                   onClick={() => {
                     onExportPdf();
                   }}
-                  className="w-full sm:w-auto flex items-center justify-center gap-2 px-5 py-2.5 rounded-md text-xs font-semibold bg-[#7b68ee] hover:bg-[#6a5ad6] text-white shadow-md transition-all active:scale-95 cursor-pointer"
+                  className="w-full sm:w-auto flex items-center justify-center gap-2 px-3.5 min-h-11 py-1.5 sm:min-h-9 rounded-control text-sm font-medium bg-ink hover:bg-ink/85 text-white transition-colors cursor-pointer"
                 >
                   <FileDown className="w-4 h-4" />
                   <span>Download Ondertekende PDF</span>
@@ -463,7 +463,7 @@ export const SignatureModal: React.FC<SignatureModalProps> = ({
 
                 <button
                   onClick={onClose}
-                  className="w-full sm:w-auto px-5 py-2.5 rounded-md text-xs font-bold bg-slate-900 text-white hover:bg-[#1e293b] transition-all cursor-pointer"
+                  className="w-full sm:w-auto px-3.5 min-h-11 py-1.5 sm:min-h-9 rounded-control text-sm font-medium bg-ink text-white hover:bg-ink/85 transition-colors cursor-pointer"
                 >
                   Sluiten
                 </button>
@@ -475,8 +475,8 @@ export const SignatureModal: React.FC<SignatureModalProps> = ({
 
         {/* Modal Footer (When not yet celebrating) */}
         {!isSuccessCelebration && (
-          <div className="p-4 border-t border-slate-200 bg-slate-50 flex items-center justify-between">
-            <div className="text-[11px] text-slate-500">
+          <div className="p-4 border-t border-line bg-canvas flex items-center justify-between">
+            <div className="text-xs text-ink-muted">
               Beveiligde digitale ondertekening
             </div>
 
@@ -484,7 +484,7 @@ export const SignatureModal: React.FC<SignatureModalProps> = ({
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2 rounded-md text-xs font-bold text-slate-500 hover:text-slate-900 transition-colors cursor-pointer"
+                className="px-3.5 min-h-11 py-1.5 sm:min-h-9 rounded-control text-sm font-medium text-ink-muted hover:text-ink transition-colors cursor-pointer"
               >
                 Annuleren
               </button>
@@ -493,7 +493,7 @@ export const SignatureModal: React.FC<SignatureModalProps> = ({
                 type="button"
                 onClick={handleConfirmSignature}
                 disabled={isSubmitting || !termsAccepted || !signerName.trim()}
-                className="flex items-center gap-2 px-5 py-2.5 rounded-md text-xs font-semibold bg-[#7b68ee] hover:bg-[#6a5ad6] text-white shadow-md transition-all active:scale-95 disabled:opacity-50 cursor-pointer"
+                className="flex items-center gap-2 px-3.5 min-h-11 py-1.5 sm:min-h-9 rounded-control text-sm font-medium bg-ink hover:bg-ink/85 text-white transition-colors disabled:opacity-50 cursor-pointer"
               >
                 <CheckCircle2 className="w-4 h-4" />
                 <span>{isSubmitting ? 'Verwerken...' : 'Definitief Akkoord & Ondertekenen'}</span>

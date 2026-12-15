@@ -57,7 +57,7 @@ export const wrapInHtmlTemplate = (rawMessage: string, quoteNumber: string) => {
         <p>Dit is een geautomatiseerd bericht voor referentie <strong>${quoteNumber}</strong>.</p>
         <p style="margin-bottom: 0;">
           <a href="https://studio-graaf.be">studio-graaf.be</a> &nbsp;|&nbsp; 
-          <a href="mailto:hello@studio-graaf.be">hello@studio-graaf.be</a>
+          <a href="mailto:gerard@studio-graaf.be">gerard@studio-graaf.be</a>
         </p>
       </div>
     </div>

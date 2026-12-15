@@ -1,309 +1,279 @@
 import * as React from 'react';
-import { 
-
-  AlertCircle, 
-  Clock, 
-  ArrowUpRight,
-  Target,
-  Ticket as TicketIcon,
-  CheckCircle,
-  Calendar, Bell, MessageSquare, AlertTriangle, Info, CheckCircle2,
-} from 'lucide-react';
-import { Card, Badge, Button } from './UI';
+import { AlertCircle, AlertTriangle, CheckCircle2, Info, MessageSquare, Plus } from 'lucide-react';
 import { useDatabase } from '../contexts/DatabaseContext';
 import { supabase } from '../lib/supabase';
-import { cn } from '../lib/utils';
-import { Project, Ticket, Task, Meeting } from '../types';
+import { cn, daysUntil, formatDate } from '../lib/utils';
+import { Meeting, Priority, Task, Ticket, TicketType } from '../types';
 import { AnimatePresence } from 'motion/react';
 import { TicketModal } from './TicketModal';
 import { MeetingDrawer } from './MeetingDrawer';
 import { TaskDetailOverlay } from './TaskDetailOverlay';
+import { EmptyState, KitButton, Panel, PanelRow, ProgressBar, SkeletonRows, Tag, Tone } from './kit';
 
 interface DashboardProps {
   onViewProject: (id: string) => void;
+  onNavigate: (tab: string) => void;
+  onAddTask: () => void;
 }
 
-export const Dashboard = ({ onViewProject }: DashboardProps) => {
-  const { projects, clients, tasks, tickets: dbTickets, meetings, notifications, refreshData } = useDatabase();
+const priorityTone: Record<Priority, Tone> = { Hoog: 'danger', Gemiddeld: 'warning', Laag: 'neutral' };
+const ticketTone: Record<TicketType, Tone> = { Probleem: 'danger', Wijziging: 'info', Vraag: 'neutral' };
 
-    const [tickets, setTickets] = React.useState<Ticket[]>(dbTickets);
-  const [liveNotifications, setLiveNotifications] = React.useState<any[]>([]);
-  React.useEffect(() => {
-    fetch('/api/notifications')
-      .then(res => res.json())
-      .then(data => {
-        if (data.success && data.notifications) setLiveNotifications(data.notifications);
-      }).catch(console.error);
-  }, []);
+const notificationIcons: Record<string, { icon: React.ElementType; className: string }> = {
+  success: { icon: CheckCircle2, className: 'text-success' },
+  alert: { icon: AlertTriangle, className: 'text-warning' },
+  warning: { icon: AlertTriangle, className: 'text-warning' },
+  error: { icon: AlertCircle, className: 'text-danger' },
+  mention: { icon: MessageSquare, className: 'text-ink-subtle' },
+  info: { icon: Info, className: 'text-info' },
+};
 
-  React.useEffect(() => setTickets(dbTickets), [dbTickets]);
+const DueDate = ({ value }: { value?: string | null }) => {
+  const days = daysUntil(value);
+  const late = days !== null && days < 0;
+  return (
+    <span className={cn('whitespace-nowrap text-sm tabular-nums', late ? 'font-medium text-danger' : 'text-ink-muted')}>
+      {formatDate(value)}
+      {late && <span className="sr-only"> (te laat)</span>}
+    </span>
+  );
+};
+
+export const Dashboard = ({ onViewProject, onNavigate, onAddTask }: DashboardProps) => {
+  const { projects, clients, tasks, tickets: dbTickets, meetings, isLoading, refreshData } = useDatabase();
+
+  const [tickets, setTickets] = React.useState<Ticket[]>(dbTickets);
+  const [notifications, setNotifications] = React.useState<any[]>([]);
   const [selectedTicket, setSelectedTicket] = React.useState<Ticket | null>(null);
   const [selectedTask, setSelectedTask] = React.useState<Task | null>(null);
   const [isTicketModalOpen, setIsTicketModalOpen] = React.useState(false);
   const [selectedMeeting, setSelectedMeeting] = React.useState<Meeting | null>(null);
   const [isMeetingDrawerOpen, setIsMeetingDrawerOpen] = React.useState(false);
 
-  const handleOpenTicket = (ticket: Ticket) => {
-    setSelectedTicket(ticket);
-    setIsTicketModalOpen(true);
-  };
-  const [readNotifications, setReadNotifications] = React.useState<string[]>([]);
+  React.useEffect(() => setTickets(dbTickets), [dbTickets]);
+  React.useEffect(() => {
+    fetch('/api/notifications')
+      .then(res => res.json())
+      .then(data => {
+        if (data.success && data.notifications) setNotifications(data.notifications);
+      })
+      .catch(console.error);
+  }, []);
 
-
-  
   const handleUpdateTicket = (updatedTicket: any) => {
-    setTickets(prev => prev.map(t => t.id === updatedTicket.id ? { ...t, ...updatedTicket } : t));
+    setTickets(prev => prev.map(t => (t.id === updatedTicket.id ? { ...t, ...updatedTicket } : t)));
   };
-  
+
   const handleTaskStatusChange = async (taskId: string, newStatus: any) => {
     try {
-      const { error } = await supabase.from('tasks').update({ status: newStatus }).eq('id', taskId);
+      await supabase.from('tasks').update({ status: newStatus }).eq('id', taskId);
       await refreshData();
       if (selectedTask?.id === taskId) {
-        setSelectedTask(prev => prev ? { ...prev, status: newStatus } : null);
+        setSelectedTask(prev => (prev ? { ...prev, status: newStatus } : null));
       }
-    } catch(e) {
+    } catch (e) {
       console.error(e);
     }
   };
 
-
-
-  const pendingTasks = tasks.filter(t => t.status !== 'Klaar');
-  const notStartedTasks = tasks.filter(t => t.status === 'Te Doen').slice(0, 6);
-  const highPriorityTickets = tickets.filter(t => t.priority === 'Hoog' && t.status !== 'Opgelost');
+  const openTasks = tasks.filter(t => t.status !== 'Klaar');
+  const notStartedTasks = tasks.filter(t => t.status === 'Te Doen');
   const newTickets = tickets.filter(t => t.status === 'Nieuw');
-  
-  // Projects within 7 days of deadline
-  const today = new Date('2026-04-28');
+  const plannedMeetings = meetings.filter(m => m.status === 'Gepland');
   const projectsNearDeadline = projects.filter(p => {
-    if (!p.deadline) return false;
-    const deadline = new Date(p.deadline);
-    const diffTime = deadline.getTime() - today.getTime();
-    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-    return diffDays >= 0 && diffDays <= 7;
+    const days = daysUntil(p.deadline);
+    return days !== null && days >= 0 && days <= 7;
   });
 
+  // Enkel bij de eerste keer laden, niet bij elke verversing op de achtergrond.
+  const isFirstLoad = isLoading && projects.length === 0 && tasks.length === 0;
+
+  const stats = [
+    { label: 'Open taken', value: openTasks.length, tab: 'tasks' },
+    { label: 'Deadlines binnen 7 dagen', value: projectsNearDeadline.length, tab: 'projects' },
+    { label: 'Nieuwe tickets', value: newTickets.length, tab: 'tickets' },
+    { label: 'Geplande meetings', value: plannedMeetings.length, tab: 'agenda' },
+  ];
+
+  const todayLabel = new Date().toLocaleDateString('nl-BE', { weekday: 'long', day: 'numeric', month: 'long' });
+
   return (
-    <div className="space-y-10 pb-20">
-      <header className="flex flex-col md:flex-row md:items-end justify-between gap-6">
-        <div className="space-y-2">
-          <h1 className="text-3xl font-bold text-slate-900">Agency Dashboard</h1>
-          <p className="text-slate-500 font-medium">Real-time overzicht van uw bureau-prestaties en prioriteiten.</p>
+    <div className="space-y-6">
+      <header className="flex items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-ink">Overzicht</h1>
+          <p className="mt-0.5 text-sm text-ink-muted first-letter:uppercase">{todayLabel}</p>
         </div>
+        <KitButton onClick={onAddTask}>
+          <Plus size={16} aria-hidden />
+          Nieuwe taak
+        </KitButton>
       </header>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-10">
-        {/* Main Content */}
-        <div className="lg:col-span-2 space-y-12">
-          
-          {/* High Priority Tasks Table */}
-          <section className="space-y-6">
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-bold text-slate-800 flex items-center gap-2">
-                <Target size={20} className="text-red-500" />
-                Nog te starten taken
-              </h2>
-            </div>
-            
-            <Card className="p-0 overflow-hidden">
-              <div className="overflow-x-auto">
-                <table className="w-full text-left">
-                  <thead>
-                    <tr className="bg-slate-50 border-b border-slate-200">
-                      <th className="px-6 py-4 text-xs font-semibold text-slate-600">Taak</th>
-                      <th className="px-6 py-4 text-xs font-semibold text-slate-600">Project</th>
-                      <th className="px-6 py-4 text-xs font-semibold text-slate-600">Deadline</th>
-                      <th className="px-6 py-4 text-xs font-semibold text-slate-600">Status</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 bg-white">
-                    {notStartedTasks.map((task) => (
-                      <tr key={task.id} onClick={() => setSelectedTask(task)} className="hover:bg-slate-50 transition-colors cursor-pointer group">
-                        <td className="px-6 py-4">
-                          <span className="text-sm font-medium text-slate-900">{task.name}</span>
-                        </td>
-                        <td className="px-6 py-4">
-                          <Badge variant="default">{task.project}</Badge>
-                        </td>
-                        <td className="px-6 py-4">
-                          <span className="text-xs font-medium text-red-500">{task.dueDate}</span>
-                        </td>
-                        <td className="px-6 py-4">
-                          <Badge variant={task.status === 'In Uitvoering' ? 'default' : 'review'}>
-                            {task.status}
-                          </Badge>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </Card>
-          </section>
+      <div className="grid grid-cols-2 gap-px overflow-hidden rounded-card border border-line bg-line lg:grid-cols-4">
+        {stats.map(stat => (
+          <PanelRow key={stat.label} onClick={() => onNavigate(stat.tab)} className="flex flex-col justify-between gap-1 bg-panel">
+            <span className="text-sm text-ink-muted">{stat.label}</span>
+            <span className="text-2xl font-semibold tabular-nums text-ink">{isFirstLoad ? '–' : stat.value}</span>
+          </PanelRow>
+        ))}
+      </div>
 
-          {/* Projects Near Deadline */}
-          <section className="space-y-6">
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-bold text-slate-800 flex items-center gap-2">
-                <Calendar size={20} className="text-[#7b68ee]" />
-                Project Deadlines (Binnen 7 dagen)
-              </h2>
-            </div>
-            
-            <div className="grid grid-cols-1 gap-4">
-              {projectsNearDeadline.length > 0 ? (
-                projectsNearDeadline.map((project) => (
-                  <div key={project.id}>
-                    <ProjectDeadlineCard 
-                      project={project} 
-                      onClick={() => onViewProject(project.id)} 
-                    />
-                  </div>
-                ))
-              ) : (
-                <p className="text-slate-400 text-sm italic py-4">Geen projecten met naderende deadlines.</p>
-              )}
-            </div>
-          </section>
-          {/* Recent Notifications */}
-          <section className="space-y-6">
-            <h2 className="text-lg font-bold text-slate-800 flex items-center gap-2">
-              <Bell size={20} className="text-[#7b68ee]" />
-              Recente Notificaties
-            </h2>
-            <div className="space-y-3">
-              {liveNotifications.slice(0, 4).map(notification => {
-                const isRead = notification.read || readNotifications.includes(notification.id);
-                return (
-                <div 
-                  key={notification.id} 
-                  onClick={() => !isRead && setReadNotifications(prev => [...prev, notification.id])}
-                  className={cn(
-                    "p-4 bg-white border rounded-lg transition-all",
-                    !isRead ? "cursor-pointer border-[#7b68ee]/30 shadow-sm bg-[#7b68ee]/5 hover:bg-[#7b68ee]/10" : "border-slate-100 shadow-none"
-                  )}
-                >
-                  <div className="flex gap-3">
-                    <div className={cn(
-                      "mt-0.5 shrink-0 w-8 h-8 rounded-full flex items-center justify-center",
-                      notification.type === 'info' ? 'bg-blue-50 text-blue-500' :
-                      notification.type === 'success' ? 'bg-emerald-50 text-emerald-500' :
-                      notification.type === 'alert' || notification.type === 'warning' ? 'bg-orange-50 text-orange-500' :
-                      notification.type === 'error' ? 'bg-red-50 text-red-500' :
-                      'bg-slate-100 text-slate-500'
-                    )}>
-                      {notification.type === 'success' && <CheckCircle2 size={16} />}
-                      {notification.type === 'alert' || notification.type === 'alert' && <AlertTriangle size={16} />}
-                      {notification.type === 'error' && <AlertCircle size={16} />}
-                      {notification.type === 'mention' && <MessageSquare size={16} />}
-                      {notification.type === 'info' && <Info size={16} />}
-                    </div>
-                    <div>
-                      <div className="flex items-center gap-2 mb-1">
-                        <h4 className={cn("text-sm font-semibold", isRead ? "text-slate-700" : "text-slate-900")}>
-                          {notification.title}
-                        </h4>
-                        <span className="text-[10px] text-slate-400 shrink-0">{notification.time}</span>
-                      </div>
-                      <p className="text-xs text-slate-500">{notification.description}</p>
-                    </div>
-                  </div>
-                </div>
-              )})}
-            </div>
-          </section>
+      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-3">
+        <div className="min-w-0 space-y-6 xl:col-span-2">
+          <Panel title="Nog te starten" count={isFirstLoad ? undefined : notStartedTasks.length} action={{ label: 'Alle taken', onClick: () => onNavigate('tasks') }}>
+            {isFirstLoad ? (
+              <SkeletonRows rows={5} />
+            ) : notStartedTasks.length === 0 ? (
+              <EmptyState>Alle taken zijn gestart of afgerond.</EmptyState>
+            ) : (
+              <table className="w-full table-fixed text-left">
+                <thead>
+                  <tr className="border-b border-line text-xs text-ink-subtle">
+                    <th scope="col" className="px-4 py-2 font-medium">Taak</th>
+                    <th scope="col" className="hidden w-[30%] px-4 py-2 font-medium sm:table-cell">Project</th>
+                    <th scope="col" className="hidden w-28 px-4 py-2 font-medium sm:table-cell">Prioriteit</th>
+                    <th scope="col" className="w-32 px-4 py-2 text-right font-medium">Deadline</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-line">
+                  {notStartedTasks.slice(0, 6).map(task => (
+                    <tr key={task.id} onClick={() => setSelectedTask(task)} className="cursor-pointer transition-colors duration-150 hover:bg-hover">
+                      <td className="px-4 py-3">
+                        <button
+                          type="button"
+                          title={task.name}
+                          className="block max-w-full cursor-pointer truncate rounded-sm text-left text-sm font-medium text-ink outline-none focus-visible:ring-2 focus-visible:ring-ink"
+                        >
+                          {task.name}
+                        </button>
+                        <span className="mt-0.5 block truncate text-xs text-ink-subtle sm:hidden">{task.project}</span>
+                      </td>
+                      <td className="hidden truncate px-4 py-3 text-sm text-ink-muted sm:table-cell" title={task.project}>{task.project || 'Geen project'}</td>
+                      <td className="hidden px-4 py-3 sm:table-cell">
+                        {task.priority && <Tag tone={priorityTone[task.priority]}>{task.priority}</Tag>}
+                      </td>
+                      <td className="px-4 py-3 text-right"><DueDate value={task.dueDate} /></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </Panel>
+
+          <Panel title="Deadlines binnen 7 dagen" count={isFirstLoad ? undefined : projectsNearDeadline.length} action={{ label: 'Alle projecten', onClick: () => onNavigate('projects') }}>
+            {isFirstLoad ? (
+              <SkeletonRows />
+            ) : projectsNearDeadline.length === 0 ? (
+              <EmptyState>Geen projecten met een deadline deze week.</EmptyState>
+            ) : (
+              <div className="divide-y divide-line">
+                {projectsNearDeadline.map(project => (
+                  <PanelRow key={project.id} onClick={() => onViewProject(project.id)} className="flex flex-wrap items-center gap-x-6 gap-y-2">
+                    <span className="min-w-0 flex-1 basis-48">
+                      <span className="block truncate text-sm font-medium text-ink">{project.name}</span>
+                      <span className="mt-0.5 block truncate text-xs text-ink-subtle">{project.client}</span>
+                    </span>
+                    <ProgressBar value={project.progress} label={`Voortgang ${project.name}`} />
+                    <span className="w-20 text-right"><DueDate value={project.deadline} /></span>
+                  </PanelRow>
+                ))}
+              </div>
+            )}
+          </Panel>
         </div>
 
-        {/* Sidebar: Priority Tickets */}
-        <div className="space-y-12">
-          {/* Priority Tickets */}
-          <section className="space-y-6">
-            <h2 className="text-lg font-bold text-slate-800 flex items-center gap-2">
-              <TicketIcon size={20} className="text-orange-500" />
-              Nieuwe Tickets
-            </h2>
-            <div className="space-y-3">
-              {newTickets.slice(0, 4).map(ticket => (
-                <div 
-                  key={ticket.id} 
-                  onClick={() => handleOpenTicket(ticket)}
-                  className="p-4 bg-white border border-slate-200 rounded-lg shadow-sm hover:shadow-md hover:border-[#7b68ee]/30 transition-all cursor-pointer group"
-                >
-                  <div className="flex items-center justify-between mb-2">
-                    <Badge variant="default" className="bg-orange-50 text-orange-600">{ticket.id}</Badge>
-                    <span className="text-[10px] font-bold text-red-500">{ticket.priority}</span>
-                  </div>
-                  <h4 className="text-sm font-semibold text-slate-900 mb-1 group-hover:text-[#7b68ee] transition-colors">{ticket.title}</h4>
-                  <p className="text-xs text-slate-500 font-medium mb-2">{ticket.client}</p>
-                  <div className="flex items-center justify-between">
-                    <span className="text-[10px] text-slate-400">{ticket.createdAt}</span>
-                    <Badge 
-                      variant={ticket.status === 'Opgelost' ? 'healthy' : ticket.status === 'Nieuw' ? 'on-hold' : 'default'} 
-                    >
-                      {ticket.status}
-                    </Badge>
-                  </div>
-                </div>
-              ))}
-              {highPriorityTickets.length === 0 && (
-                <p className="text-slate-400 text-sm italic">Geen hoge prioriteit tickets.</p>
-              )}
-            </div>
-          </section>
+        <div className="min-w-0 space-y-6">
+          <Panel title="Nieuwe tickets" count={isFirstLoad ? undefined : newTickets.length} action={{ label: 'Alle tickets', onClick: () => onNavigate('tickets') }}>
+            {isFirstLoad ? (
+              <SkeletonRows />
+            ) : newTickets.length === 0 ? (
+              <EmptyState>Geen nieuwe tickets.</EmptyState>
+            ) : (
+              <div className="divide-y divide-line">
+                {newTickets.slice(0, 4).map(ticket => (
+                  <PanelRow
+                    key={ticket.id}
+                    onClick={() => {
+                      setSelectedTicket(ticket);
+                      setIsTicketModalOpen(true);
+                    }}
+                  >
+                    <span className="flex items-start justify-between gap-3">
+                      <span className="text-sm font-medium text-ink">{ticket.title}</span>
+                      <Tag tone={ticketTone[ticket.type]}>{ticket.type}</Tag>
+                    </span>
+                    <span className="mt-1 block text-xs text-ink-subtle">
+                      {[ticket.client, formatDate(ticket.createdAt)].filter(Boolean).join(' · ')}
+                    </span>
+                  </PanelRow>
+                ))}
+              </div>
+            )}
+          </Panel>
 
-          {/* Upcoming Meetings */}
-          <section className="space-y-6">
-            <h2 className="text-lg font-bold text-slate-800 flex items-center gap-2">
-              <Calendar size={20} className="text-[#7b68ee]" />
-              Geplande Meetings
-            </h2>
-            <div className="space-y-3">
-              {(() => {
-                const upcoming = meetings.filter(m => m.status === 'Gepland').slice(0, 3);
-                if (upcoming.length === 0) {
-                  return <p className="text-slate-400 text-sm italic">Geen aankomende meetings.</p>;
-                }
-                return upcoming.map(meeting => {
+          <Panel title="Geplande meetings" count={isFirstLoad ? undefined : plannedMeetings.length} action={{ label: 'Agenda', onClick: () => onNavigate('agenda') }}>
+            {isFirstLoad ? (
+              <SkeletonRows />
+            ) : plannedMeetings.length === 0 ? (
+              <EmptyState>Geen geplande meetings.</EmptyState>
+            ) : (
+              <div className="divide-y divide-line">
+                {plannedMeetings.slice(0, 3).map(meeting => {
                   const client = clients.find(c => c.id === meeting.clientId);
                   return (
-                    <div 
-                      key={meeting.id} 
+                    <PanelRow
+                      key={meeting.id}
                       onClick={() => {
                         setSelectedMeeting(meeting);
                         setIsMeetingDrawerOpen(true);
                       }}
-                      className="p-4 bg-white border border-slate-200 rounded-lg shadow-sm hover:shadow-md hover:border-[#7b68ee]/30 transition-all cursor-pointer group"
                     >
-                      <div className="flex items-start justify-between mb-2">
-                        <h4 className="text-sm font-semibold text-slate-900 group-hover:text-[#7b68ee] transition-colors">{meeting.title}</h4>
-                        <Badge variant="default">{meeting.time}</Badge>
-                      </div>
-                      <div className="flex items-center gap-3 text-xs font-medium text-slate-500">
-                        <span className="flex items-center gap-1">
-                          <Calendar size={12} className="text-slate-400" />
-                          {meeting.date}
-                        </span>
-                        {client && (
-                          <span className="flex items-center gap-1">
-                            <span className="w-1.5 h-1.5 rounded-full bg-[#7b68ee]" />
-                            {client.name}
-                          </span>
-                        )}
-                      </div>
-                    </div>
+                      <span className="flex items-start justify-between gap-3">
+                        <span className="text-sm font-medium text-ink">{meeting.title}</span>
+                        <span className="text-sm tabular-nums text-ink-muted">{meeting.time}</span>
+                      </span>
+                      <span className="mt-1 block text-xs text-ink-subtle">
+                        {[formatDate(meeting.date), client?.name].filter(Boolean).join(' · ')}
+                      </span>
+                    </PanelRow>
                   );
-                });
-              })()}
-            </div>
-          </section>
+                })}
+              </div>
+            )}
+          </Panel>
 
+          <Panel title="Recente meldingen">
+            {notifications.length === 0 ? (
+              <EmptyState>Geen recente meldingen.</EmptyState>
+            ) : (
+              <div className="divide-y divide-line">
+                {notifications.slice(0, 4).map(notification => {
+                  const { icon: Icon, className } = notificationIcons[notification.type] || notificationIcons.info;
+                  return (
+                    <PanelRow
+                      key={notification.id}
+                      onClick={() => notification.targetTab && onNavigate(notification.targetTab)}
+                      className="flex gap-3"
+                    >
+                      <Icon size={16} aria-hidden className={cn('mt-0.5 shrink-0', className)} />
+                      <span className="min-w-0">
+                        <span className="block text-sm font-medium text-ink">{notification.title}</span>
+                        <span className="mt-0.5 block text-xs text-ink-muted">{notification.description}</span>
+                        <span className="mt-1 block text-xs text-ink-subtle">{notification.time}</span>
+                      </span>
+                    </PanelRow>
+                  );
+                })}
+              </div>
+            )}
+          </Panel>
         </div>
       </div>
 
       <AnimatePresence>
         {isTicketModalOpen && (
-          <TicketModal 
+          <TicketModal
             isOpen={isTicketModalOpen}
             onClose={() => {
               setIsTicketModalOpen(false);
@@ -316,7 +286,7 @@ export const Dashboard = ({ onViewProject }: DashboardProps) => {
       </AnimatePresence>
       <AnimatePresence>
         {selectedTask && (
-          <TaskDetailOverlay 
+          <TaskDetailOverlay
             task={selectedTask}
             onClose={() => setSelectedTask(null)}
             onStatusChange={handleTaskStatusChange}
@@ -325,50 +295,7 @@ export const Dashboard = ({ onViewProject }: DashboardProps) => {
           />
         )}
       </AnimatePresence>
-      <MeetingDrawer 
-        isOpen={isMeetingDrawerOpen}
-        onClose={() => setIsMeetingDrawerOpen(false)}
-        meeting={selectedMeeting}
-      />
+      <MeetingDrawer isOpen={isMeetingDrawerOpen} onClose={() => setIsMeetingDrawerOpen(false)} meeting={selectedMeeting} />
     </div>
   );
 };
-
-
-
-
-const ProjectDeadlineCard = ({ project, onClick }: { project: Project, onClick: () => void }) => (
-  <Card 
-    className="p-5 hover:shadow-md transition-all group cursor-pointer"
-    onClick={onClick}
-  >
-    <div className="flex items-center justify-between">
-      <div className="space-y-1">
-        <h3 className="font-semibold text-slate-900 flex items-center gap-2">
-          {project.name}
-          <Badge variant="on-hold">Deadline Naderend</Badge>
-        </h3>
-        <div className="flex items-center gap-4 text-xs text-slate-500 font-medium">
-          <span className="flex items-center gap-1 text-red-500 font-semibold"><Clock size={12} /> Deadline: {project.deadline}</span>
-          <span className="flex items-center gap-1"><Target size={12} /> {project.client}</span>
-        </div>
-      </div>
-      <div className="flex items-center gap-6">
-        <div className="text-right">
-          <p className="text-xs font-semibold text-slate-500 mb-1">{project.progress}%</p>
-          <div className="w-20 h-1.5 bg-slate-100 rounded-full overflow-hidden">
-            <div 
-              className="bg-orange-500 h-full rounded-full transition-all duration-1000" 
-              style={{ width: `${project.progress}%` }}
-            />
-          </div>
-        </div>
-        <button className="w-8 h-8 rounded-md bg-slate-50 flex items-center justify-center text-slate-400 group-hover:bg-[#7b68ee] group-hover:text-white transition-all">
-          <ArrowUpRight size={16} />
-        </button>
-      </div>
-    </div>
-  </Card>
-);
-
-

@@ -1,3 +1,4 @@
+import { openTeamleaderAuth } from '../lib/apiAuth';
 import * as React from 'react';
 import { supabase } from '../lib/supabase';
 import { 
@@ -21,6 +22,10 @@ import { Card, Button } from './UI';
 import { cn } from '../lib/utils';
 import { motion } from 'motion/react';
 import { TeamMembers } from './TeamMembers';
+import { AiSettingsCard } from './AiSettingsCard';
+import { OneDriveSettingsCard } from './OneDriveSettingsCard';
+import { BufferSettingsCard } from './BufferSettingsCard';
+import { AccountManager } from './AccountManager';
 
 const SETTINGS_TABS = [
   { id: 'profile', label: 'Profiel', icon: User },
@@ -193,18 +198,18 @@ export const Settings = ({ viewMode = 'agency' }: { viewMode?: 'agency' | 'clien
   };
 
   return (
-    <div className="max-w-5xl mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
+    <div className="max-w-5xl mx-auto space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-700">
       <div className="flex items-end justify-between">
         <div>
-          <h1 className="text-3xl font-bold text-slate-900 mb-2">Instellingen</h1>
-          <p className="text-slate-500 text-sm font-medium">Beheer uw accountvoorkeuren en applicatie-instellingen.</p>
+          <h1 className="text-2xl font-semibold text-ink mb-2">Instellingen</h1>
+          <p className="text-ink-muted text-sm">Beheer uw accountvoorkeuren en applicatie-instellingen.</p>
         </div>
         <div className="flex gap-3">
           {showSuccess && (
             <motion.div 
               initial={{ opacity: 0, x: 20 }}
               animate={{ opacity: 1, x: 0 }}
-              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-50 text-emerald-600 text-xs font-bold border border-emerald-100"
+              className="flex items-center gap-2 px-4 py-2 rounded-card bg-success-soft text-success text-xs font-semibold border border-success/25"
             >
               <Check size={16} />
               Wijzigingen opgeslagen
@@ -220,7 +225,7 @@ export const Settings = ({ viewMode = 'agency' }: { viewMode?: 'agency' | 'clien
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-[240px_1fr] gap-8">
+      <div className="grid grid-cols-1 md:grid-cols-[240px_1fr] gap-6">
         {/* Sidebar Nav */}
         <aside className="space-y-1">
           {SETTINGS_TABS.filter(t => viewMode === 'agency' || ['profile', 'notifications', 'security'].includes(t.id)).map((tab) => (
@@ -228,10 +233,10 @@ export const Settings = ({ viewMode = 'agency' }: { viewMode?: 'agency' | 'clien
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
               className={cn(
-                "w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-all duration-200",
+                "w-full flex items-center gap-3 px-3.5 min-h-11 py-1.5 sm:min-h-9 rounded-control text-sm font-medium transition-colors duration-200",
                 activeTab === tab.id 
-                  ? "bg-[#7b68ee] text-white shadow-lg shadow-[#7b68ee]/20" 
-                  : "text-slate-500 hover:bg-[#f1f5f9] hover:text-slate-900"
+                  ? "bg-selected text-ink" 
+                  : "text-ink-muted hover:bg-hover hover:text-ink"
               )}
             >
               <tab.icon size={18} />
@@ -245,41 +250,41 @@ export const Settings = ({ viewMode = 'agency' }: { viewMode?: 'agency' | 'clien
         <div className="space-y-6">
           {activeTab === 'profile' && (
             <>
-            <Card className="p-8">
-              <h2 className="text-xl font-bold text-slate-900 mb-6">Persoonlijke Gegevens</h2>
+            <Card className="p-6">
+              <h2 className="text-base font-semibold text-ink mb-6">Persoonlijke Gegevens</h2>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div className="space-y-2 md:col-span-2">
-                  <label className="text-[10px] font-bold text-slate-400">Volledige Naam</label>
+                  <label className="text-xs font-semibold text-ink-subtle">Volledige Naam</label>
                   <input 
                     type="text" 
                     value={profileName}
                     onChange={(e) => setProfileName(e.target.value)}
-                    className="w-full p-3 rounded-xl bg-[#f1f5f9] border-none text-xs font-bold text-slate-900 focus:ring-2 focus:ring-[#7b68ee] transition-all"
+                    className="w-full min-h-11 px-3 py-1.5 sm:min-h-9 rounded-control text-sm text-ink border border-line-strong bg-panel outline-none focus:border-ink focus:ring-2 focus:ring-ink/15"
                   />
                 </div>
                 <div className="space-y-2 md:col-span-2">
-                  <label className="text-[10px] font-bold text-slate-400">E-mailadres</label>
+                  <label className="text-xs font-semibold text-ink-subtle">E-mailadres</label>
                   <div className="relative">
-                    <Mail size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                    <Mail size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-subtle" />
                     <input 
                       type="email" 
                       value={profileEmail}
                       disabled
                       title="Je e-mailadres is gekoppeld aan je account en kan hier niet worden gewijzigd"
-                      className="w-full pl-10 pr-3 py-3 rounded-xl bg-[#e2e8f0] text-slate-500 border-none text-xs font-bold cursor-not-allowed transition-all"
+                      className="w-full pl-10 pr-3 min-h-11 py-1.5 sm:min-h-9 rounded-control text-ink-muted text-sm cursor-not-allowed border border-line-strong bg-panel outline-none focus:border-ink focus:ring-2 focus:ring-ink/15"
                     />
                   </div>
                 </div>
                 <div className="space-y-2 md:col-span-2">
-                  <label className="text-[10px] font-bold text-slate-400">Telefoonnummer</label>
+                  <label className="text-xs font-semibold text-ink-subtle">Telefoonnummer</label>
                   <div className="relative">
-                    <Smartphone size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                    <Smartphone size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-subtle" />
                     <input 
                       type="tel"
                       value={profilePhone}
                       onChange={(e) => setProfilePhone(e.target.value)}
                       placeholder="+32 456 78 90 12"
-                      className="w-full pl-10 pr-3 py-3 rounded-xl bg-[#f1f5f9] border-none text-xs font-bold text-slate-900 focus:ring-2 focus:ring-[#7b68ee] transition-all"
+                      className="w-full pl-10 pr-3 min-h-11 py-1.5 sm:min-h-9 rounded-control text-sm text-ink border border-line-strong bg-panel outline-none focus:border-ink focus:ring-2 focus:ring-ink/15"
                     />
                   </div>
                 </div>
@@ -288,45 +293,45 @@ export const Settings = ({ viewMode = 'agency' }: { viewMode?: 'agency' | 'clien
             
             {viewMode === 'agency' && (
             <>
-            <Card className="p-8 mt-6">
-              <h2 className="text-xl font-bold text-slate-900 mb-6">Microsoft Outlook Koppeling</h2>
+            <Card className="p-6 mt-6">
+              <h2 className="text-base font-semibold text-ink mb-6">Microsoft Outlook Koppeling</h2>
               <div className="space-y-4">
                 <div>
-                  <label className="block text-xs font-bold text-slate-500 mb-1">Agenda ICS (iCal) Link</label>
+                  <label className="block text-xs font-semibold text-ink-muted mb-1">Agenda ICS (iCal) Link</label>
                   <input 
                     type="url" 
                     value={icsUrl}
                     onChange={(e) => setIcsUrl(e.target.value)}
                     placeholder="https://outlook.office365.com/owa/calendar/.../reachcalendar.ics"
-                    className="w-full bg-[#f1f5f9] border-none rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-[#7b68ee]/30 transition-all font-bold text-slate-900"
+                    className="w-full rounded-control px-3 min-h-11 py-1.5 sm:min-h-9 text-sm text-ink border border-line-strong bg-panel outline-none focus:border-ink focus:ring-2 focus:ring-ink/15"
                   />
-                  <p className="text-[10px] text-slate-400 mt-2">
+                  <p className="text-xs text-ink-subtle mt-2">
                     Genereer deze link in Outlook via: Instellingen &gt; Agenda &gt; Gedeelde Agenda's &gt; Een agenda publiceren (Kies 'Kan alle details bekijken').
                   </p>
                 </div>
               </div>
             </Card>
 
-            <Card className="p-8 mt-6">
+            <Card className="p-6 mt-6">
               <div className="flex items-center justify-between mb-4">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-[#7b68ee]/10 flex items-center justify-center text-[#7b68ee]">
+                  <div className="w-10 h-10 rounded-control bg-selected flex items-center justify-center text-ink">
                     <Building2 size={20} />
                   </div>
                   <div>
-                    <h2 className="text-xl font-bold text-slate-900">Teamleader Focus CRM Koppeling</h2>
-                    <p className="text-xs text-slate-500 font-medium">Synchroniseer klanten, contactpersonen en bedrijven automatisch met uw offertes.</p>
+                    <h2 className="text-base font-semibold text-ink">Teamleader Focus CRM Koppeling</h2>
+                    <p className="text-xs text-ink-muted">Synchroniseer klanten, contactpersonen en bedrijven automatisch met uw offertes.</p>
                   </div>
                 </div>
 
                 <div className="flex items-center gap-2">
                   {tlStatus.connected ? (
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                      <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-semibold bg-success-soft text-success border border-success/25">
+                      <span className="w-2 h-2 rounded-full bg-success animate-pulse" />
                       Gekoppeld ({tlStatus.count || 0} bedrijven)
                     </span>
                   ) : (
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200">
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-semibold bg-warning-soft text-warning border border-warning/25">
                       Niet gekoppeld
                     </span>
                   )}
@@ -334,48 +339,48 @@ export const Settings = ({ viewMode = 'agency' }: { viewMode?: 'agency' | 'clien
               </div>
 
               {tlSyncMsg && (
-                <div className="mb-4 p-3 rounded-xl bg-[#7b68ee]/10 border border-[#7b68ee]/20 text-xs font-bold text-slate-800 flex items-center gap-2">
-                  <CheckCircle2 size={16} className="text-[#7b68ee]" />
+                <div className="mb-4 p-3 rounded-control bg-selected border border-line-strong text-xs font-semibold text-ink flex items-center gap-2">
+                  <CheckCircle2 size={16} className="text-ink" />
                   <span>{tlSyncMsg}</span>
                 </div>
               )}
 
               <div className="flex items-center gap-3 pt-2">
-                <Button
-                  variant="secondary"
-                  onClick={handleSyncTeamleaderToDb}
-                  disabled={tlSyncing}
-                  className="gap-2 text-xs font-bold border border-slate-200 bg-white hover:bg-slate-50 text-slate-700"
-                >
-                  <RefreshCw size={14} className={`text-[#7b68ee] ${tlSyncing ? 'animate-spin' : ''}`} />
-                  {tlSyncing ? 'Synchroniseren...' : 'Synchroniseer Alle Bedrijven Nu'}
-                </Button>
-
-                <a
-                  href="/api/teamleader/auth"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold text-[#7b68ee] hover:bg-[#7b68ee]/10 border border-[#7b68ee]/20 transition-all"
+                <button
+                  type="button"
+                  onClick={openTeamleaderAuth}
+                  className="inline-flex items-center gap-1.5 px-3.5 min-h-11 py-1.5 sm:min-h-9 rounded-control text-sm font-medium text-ink hover:bg-selected border border-line-strong transition-colors"
                 >
                   <span>{tlStatus.connected ? 'Opnieuw Verifiëren / Inloggen' : 'Koppel Teamleader Focus'}</span>
                   <ExternalLink size={14} />
-                </a>
+                </button>
+                <span className="text-xs text-ink-subtle font-medium">
+                  Teamleader bedrijven worden enkel op aanvraag opgehaald bij een nieuwe offerte of klantportaal (geen automatische bulk-sync).
+                </span>
               </div>
             </Card>
+
+            <OneDriveSettingsCard />
+            <BufferSettingsCard />
+
+            <AiSettingsCard />
             </>
           )}
             </>
           )}
 
           {activeTab === 'team' && (
-            <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-8">
-              <TeamMembers />
+            <div className="space-y-6">
+              <div className="bg-white rounded-card border border-line p-6">
+                <TeamMembers />
+              </div>
+              <AccountManager />
             </div>
           )}
 
           {activeTab === 'notifications' && (
-            <Card className="p-8">
-              <h2 className="text-xl font-bold text-slate-900 mb-6">Meldingen Voorkeuren</h2>
+            <Card className="p-6">
+              <h2 className="text-base font-semibold text-ink mb-6">Meldingen Voorkeuren</h2>
               <div className="space-y-6">
                 {[
                   { title: "E-mail Meldingen", desc: "Ontvang updates via e-mail bij belangrijke wijzigingen." },
@@ -383,13 +388,13 @@ export const Settings = ({ viewMode = 'agency' }: { viewMode?: 'agency' | 'clien
                   { title: "Ticket Updates", desc: "Melding krijgen wanneer een ticket status verandert." },
                   { title: "Project Deadlines", desc: "Waarschuwing wanneer een deadline naderbij komt." }
                 ].map((item, i) => (
-                  <div key={i} className="flex items-center justify-between pb-6 border-b border-slate-50 last:border-0 last:pb-0">
+                  <div key={i} className="flex items-center justify-between pb-6 border-b border-line last:border-0 last:pb-0">
                     <div>
-                      <h4 className="text-xs font-bold text-slate-900 mb-1">{item.title}</h4>
-                      <p className="text-[10px] text-slate-500 font-medium">{item.desc}</p>
+                      <h4 className="text-xs font-semibold text-ink mb-1">{item.title}</h4>
+                      <p className="text-xs text-ink-muted">{item.desc}</p>
                     </div>
-                    <div className="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-[#7b68ee] focus:ring-offset-2 bg-[#7b68ee]">
-                      <span className="translate-x-5 pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out"></span>
+                    <div className="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-ink/15 focus:ring-offset-2 bg-ink">
+                      <span className="translate-x-5 pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white ring-0 transition duration-200 ease-in-out"></span>
                     </div>
                   </div>
                 ))}
@@ -398,33 +403,33 @@ export const Settings = ({ viewMode = 'agency' }: { viewMode?: 'agency' | 'clien
           )}
 
           {activeTab === 'security' && (
-            <Card className="p-8">
-              <h2 className="text-xl font-bold text-slate-900 mb-6">Account Beveiliging</h2>
-              <div className="space-y-8">
+            <Card className="p-6">
+              <h2 className="text-base font-semibold text-ink mb-6">Account Beveiliging</h2>
+              <div className="space-y-6">
                 <div className="space-y-4">
-                  <div className="flex items-center gap-3 p-4 rounded-2xl bg-amber-50 border border-amber-100">
-                    <Shield className="text-amber-500" size={20} />
+                  <div className="flex items-center gap-3 p-4 rounded-card bg-warning-soft border border-warning/25">
+                    <Shield className="text-warning" size={20} />
                     <div>
-                      <p className="text-xs font-bold text-amber-900">Twee-factor Authenticatie</p>
-                      <p className="text-[10px] text-amber-700">Verhoog uw accountbeveiliging door 2FA in te schakelen.</p>
+                      <p className="text-xs font-semibold text-warning">Twee-factor Authenticatie</p>
+                      <p className="text-xs text-warning">Verhoog uw accountbeveiliging door 2FA in te schakelen.</p>
                     </div>
-                    <Button variant="secondary" size="sm" className="ml-auto bg-white hover:bg-amber-100">Inschakelen</Button>
+                    <Button variant="secondary" size="sm" className="ml-auto bg-white hover:bg-warning-soft">Inschakelen</Button>
                   </div>
                 </div>
 
                 <div className="space-y-6">
                   <div className="space-y-2">
-                    <label className="text-[10px] font-bold text-slate-400">Huidig Wachtwoord</label>
-                    <input type="password" placeholder="••••••••" className="w-full p-3 rounded-xl bg-[#e2e8f0] text-slate-400 border-none text-xs font-bold cursor-not-allowed" disabled title="Niet nodig" />
+                    <label className="text-xs font-semibold text-ink-subtle">Huidig Wachtwoord</label>
+                    <input type="password" placeholder="••••••••" className="w-full min-h-11 px-3 py-1.5 sm:min-h-9 rounded-control text-ink-subtle text-sm cursor-not-allowed border border-line-strong bg-panel outline-none focus:border-ink focus:ring-2 focus:ring-ink/15" disabled title="Niet nodig" />
                   </div>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div className="space-y-2">
-                      <label className="text-[10px] font-bold text-slate-400">Nieuw Wachtwoord</label>
-                      <input type="password" value={newPassword} onChange={e => setNewPassword(e.target.value)} placeholder="••••••••" className="w-full p-3 rounded-xl bg-[#f1f5f9] border-none text-xs font-bold text-slate-900" />
+                      <label className="text-xs font-semibold text-ink-subtle">Nieuw Wachtwoord</label>
+                      <input type="password" value={newPassword} onChange={e => setNewPassword(e.target.value)} placeholder="••••••••" className="w-full min-h-11 px-3 py-1.5 sm:min-h-9 rounded-control text-sm text-ink border border-line-strong bg-panel outline-none focus:border-ink focus:ring-2 focus:ring-ink/15" />
                     </div>
                     <div className="space-y-2">
-                      <label className="text-[10px] font-bold text-slate-400">Bevestig Wachtwoord</label>
-                      <input type="password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} placeholder="••••••••" className="w-full p-3 rounded-xl bg-[#f1f5f9] border-none text-xs font-bold text-slate-900" />
+                      <label className="text-xs font-semibold text-ink-subtle">Bevestig Wachtwoord</label>
+                      <input type="password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} placeholder="••••••••" className="w-full min-h-11 px-3 py-1.5 sm:min-h-9 rounded-control text-sm text-ink border border-line-strong bg-panel outline-none focus:border-ink focus:ring-2 focus:ring-ink/15" />
                     </div>
                   </div>
                 </div>
@@ -437,9 +442,9 @@ export const Settings = ({ viewMode = 'agency' }: { viewMode?: 'agency' | 'clien
             <Card className="p-0 overflow-hidden flex flex-col md:flex-row min-h-[600px]">
               
               {/* Left sidebar: List of templates */}
-              <div className="w-full md:w-1/3 bg-slate-50 border-r border-slate-100 flex flex-col">
-                <div className="p-4 border-b border-slate-100">
-                  <h2 className="text-sm font-bold text-slate-900">Tijdlijn Sjablonen</h2>
+              <div className="w-full md:w-1/3 bg-canvas border-r border-line flex flex-col">
+                <div className="p-4 border-b border-line">
+                  <h2 className="text-sm font-semibold text-ink">Tijdlijn Sjablonen</h2>
                 </div>
                 
                 <div className="flex-1 overflow-y-auto p-2 space-y-1">
@@ -448,7 +453,7 @@ export const Settings = ({ viewMode = 'agency' }: { viewMode?: 'agency' | 'clien
                     { id: 'marketing', label: 'Marketing Traject' },
                     { id: 'branding', label: 'Branding & Identiteit' }
                   ].map(t => (
-                    <button key={t.id} onClick={() => setActiveTimelineTab(t.id)} className={`w-full text-left px-3 py-2.5 rounded-lg text-xs font-bold transition-all ${activeTimelineTab === t.id ? 'bg-[#7b68ee] text-white shadow-md' : 'text-slate-600 hover:bg-slate-200/50'}`}>
+                    <button key={t.id} onClick={() => setActiveTimelineTab(t.id)} className={`w-full text-left px-3 py-2.5 rounded-control text-xs font-medium transition-colors ${activeTimelineTab === t.id ? 'bg-selected text-ink' : 'text-ink-muted hover:bg-line-strong'}`}>
                       {t.label}
                     </button>
                   ))}
@@ -456,9 +461,9 @@ export const Settings = ({ viewMode = 'agency' }: { viewMode?: 'agency' | 'clien
               </div>
 
               {/* Right side: Editor */}
-              <div className="flex-1 p-8 bg-white flex flex-col overflow-y-auto">
-                <div className="p-4 rounded-xl bg-[#7b68ee]/5 border border-[#7b68ee]/20 mb-6 flex justify-between items-center">
-                  <p className="text-[10px] text-slate-600 font-medium leading-relaxed">
+              <div className="flex-1 p-6 bg-white flex flex-col overflow-y-auto">
+                <div className="p-4 rounded-card bg-hover border border-line-strong mb-6 flex justify-between items-center">
+                  <p className="text-xs text-ink-muted leading-relaxed">
                     Pas hier de standaard fases, looptijden en deliverables aan.
                   </p>
                   <button 
@@ -467,7 +472,7 @@ export const Settings = ({ viewMode = 'agency' }: { viewMode?: 'agency' | 'clien
                       newPhases.push({ id: `p-${Date.now()}`, phaseNumber: newPhases.length + 1, title: 'Nieuwe Fase', duration: '', description: '', deliverables: [] });
                       setTimelineTemplates(prev => ({ ...prev, [activeTimelineTab]: newPhases }));
                     }}
-                    className="px-3 py-1.5 bg-slate-900 text-white rounded text-[10px] font-bold hover:bg-slate-800 transition-colors"
+                    className="px-3.5 min-h-11 py-1.5 sm:min-h-9 bg-ink text-white rounded-control text-xs font-medium hover:bg-ink/85 transition-colors"
                   >
                     + Fase Toevoegen
                   </button>
@@ -475,19 +480,19 @@ export const Settings = ({ viewMode = 'agency' }: { viewMode?: 'agency' | 'clien
 
                 <div className="space-y-6">
                   {(timelineTemplates[activeTimelineTab as keyof typeof timelineTemplates] || []).map((phase, index) => (
-                    <div key={phase.id} className="p-4 bg-slate-50 border border-slate-200 rounded-lg relative group">
+                    <div key={phase.id} className="p-4 bg-canvas border border-line rounded-card relative group">
                       <button 
                         onClick={() => {
                           const newPhases = (timelineTemplates[activeTimelineTab as keyof typeof timelineTemplates] || []).filter((_, i) => i !== index);
                           setTimelineTemplates(prev => ({ ...prev, [activeTimelineTab]: newPhases.map((p, i) => ({ ...p, phaseNumber: i + 1 })) }));
                         }}
-                        className="absolute top-2 right-2 p-1.5 bg-white text-rose-500 rounded-md border border-slate-200 opacity-0 group-hover:opacity-100 hover:bg-rose-50 transition-all"
+                        className="absolute top-2 right-2 p-1.5 bg-white text-danger rounded-control border border-line opacity-0 group-hover:opacity-100 hover:bg-danger-soft transition-colors"
                       >
                         <Trash2 size={14} />
                       </button>
 
                       <div className="flex items-center gap-2 mb-3">
-                        <span className="w-6 h-6 rounded bg-[#7b68ee]/10 text-[#7b68ee] flex items-center justify-center font-bold text-[11px]">{index + 1}</span>
+                        <span className="w-6 h-6 rounded-md bg-selected text-ink flex items-center justify-center font-semibold text-xs">{index + 1}</span>
                         <input 
                           type="text" 
                           value={phase.title} 
@@ -496,14 +501,14 @@ export const Settings = ({ viewMode = 'agency' }: { viewMode?: 'agency' | 'clien
                             newPhases[index].title = e.target.value;
                             setTimelineTemplates(prev => ({ ...prev, [activeTimelineTab]: newPhases }));
                           }}
-                          className="flex-1 p-2 rounded-md bg-white border border-slate-200 text-xs font-bold text-slate-900 focus:ring-1 focus:ring-[#7b68ee] outline-none" 
+                          className="flex-1 min-h-11 px-3 py-1.5 sm:min-h-9 rounded-control text-sm text-ink border border-line-strong bg-panel outline-none focus:border-ink focus:ring-2 focus:ring-ink/15" 
                           placeholder="Fase titel (bijv. Discovery & Design)"
                         />
                       </div>
 
                       <div className="grid grid-cols-1 gap-3 ml-8">
                         <div>
-                          <label className="text-[10px] font-bold text-slate-400">Doorlooptijd</label>
+                          <label className="text-xs font-semibold text-ink-subtle">Doorlooptijd</label>
                           <input 
                             type="text" 
                             value={phase.duration} 
@@ -512,12 +517,12 @@ export const Settings = ({ viewMode = 'agency' }: { viewMode?: 'agency' | 'clien
                               newPhases[index].duration = e.target.value;
                               setTimelineTemplates(prev => ({ ...prev, [activeTimelineTab]: newPhases }));
                             }}
-                            className="w-full p-2 rounded-md bg-white border border-slate-200 text-xs text-slate-800 focus:ring-1 focus:ring-[#7b68ee] outline-none" 
+                            className="w-full min-h-11 px-3 py-1.5 sm:min-h-9 rounded-control text-sm text-ink border border-line-strong bg-panel outline-none focus:border-ink focus:ring-2 focus:ring-ink/15" 
                             placeholder="bijv. Week 1 - 2"
                           />
                         </div>
                         <div>
-                          <label className="text-[10px] font-bold text-slate-400">Omschrijving</label>
+                          <label className="text-xs font-semibold text-ink-subtle">Omschrijving</label>
                           <textarea 
                             value={phase.description} 
                             onChange={(e) => {
@@ -525,12 +530,12 @@ export const Settings = ({ viewMode = 'agency' }: { viewMode?: 'agency' | 'clien
                               newPhases[index].description = e.target.value;
                               setTimelineTemplates(prev => ({ ...prev, [activeTimelineTab]: newPhases }));
                             }}
-                            className="w-full p-2 rounded-md bg-white border border-slate-200 text-xs text-slate-800 focus:ring-1 focus:ring-[#7b68ee] outline-none resize-y" 
+                            className="w-full p-2 rounded-control text-sm text-ink resize-y border border-line-strong bg-panel outline-none focus:border-ink focus:ring-2 focus:ring-ink/15" 
                             rows={2}
                           ></textarea>
                         </div>
                         <div>
-                          <label className="text-[10px] font-bold text-slate-400">Deliverables (komma gescheiden)</label>
+                          <label className="text-xs font-semibold text-ink-subtle">Deliverables (komma gescheiden)</label>
                           <input 
                             type="text" 
                             value={phase.deliverables.join(', ')} 
@@ -539,7 +544,7 @@ export const Settings = ({ viewMode = 'agency' }: { viewMode?: 'agency' | 'clien
                               newPhases[index].deliverables = e.target.value.split(',').map(s => s.trim()).filter(Boolean);
                               setTimelineTemplates(prev => ({ ...prev, [activeTimelineTab]: newPhases }));
                             }}
-                            className="w-full p-2 rounded-md bg-white border border-slate-200 text-xs text-slate-800 focus:ring-1 focus:ring-[#7b68ee] outline-none" 
+                            className="w-full min-h-11 px-3 py-1.5 sm:min-h-9 rounded-control text-sm text-ink border border-line-strong bg-panel outline-none focus:border-ink focus:ring-2 focus:ring-ink/15" 
                             placeholder="Sitemap, Wireframes, ..."
                           />
                         </div>
@@ -556,31 +561,31 @@ export const Settings = ({ viewMode = 'agency' }: { viewMode?: 'agency' | 'clien
             <Card className="p-0 overflow-hidden flex flex-col md:flex-row min-h-[600px]">
               
               {/* Left sidebar: List of templates */}
-              <div className="w-full md:w-1/3 bg-slate-50 border-r border-slate-100 flex flex-col">
-                <div className="p-4 border-b border-slate-100">
-                  <h2 className="text-sm font-bold text-slate-900">E-mail Sjablonen</h2>
+              <div className="w-full md:w-1/3 bg-canvas border-r border-line flex flex-col">
+                <div className="p-4 border-b border-line">
+                  <h2 className="text-sm font-semibold text-ink">E-mail Sjablonen</h2>
                 </div>
                 
                 <div className="flex-1 overflow-y-auto p-2 space-y-1">
-                  <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider px-3 py-2 mt-2">Naar de Klant</div>
+                  <div className="text-xs font-semibold text-ink-subtle px-3 py-2 mt-2">Naar de Klant</div>
                   {[
                     { id: 'quote_invite', label: 'Offerte Uitnodiging' },
                     { id: 'quote_reminder', label: 'Offerte Herinnering' },
                     { id: 'portal_invite', label: 'Portaal Uitnodiging' },
                     { id: 'feedback_request', label: 'Feedback Verzoek' }
                   ].map(t => (
-                    <button key={t.id} onClick={() => setActiveEmailTab(t.id)} className={`w-full text-left px-3 py-2.5 rounded-lg text-xs font-bold transition-all ${activeEmailTab === t.id ? 'bg-[#7b68ee] text-white shadow-md' : 'text-slate-600 hover:bg-slate-200/50'}`}>
+                    <button key={t.id} onClick={() => setActiveEmailTab(t.id)} className={`w-full text-left px-3 py-2.5 rounded-control text-xs font-medium transition-colors ${activeEmailTab === t.id ? 'bg-selected text-ink' : 'text-ink-muted hover:bg-line-strong'}`}>
                       {t.label}
                     </button>
                   ))}
 
-                  <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider px-3 py-2 mt-4">Interne Meldingen (Naar Studio Graaf)</div>
+                  <div className="text-xs font-semibold text-ink-subtle px-3 py-2 mt-4">Interne Meldingen (Naar Studio Graaf)</div>
                   {[
-                    { id: 'internal_signed', label: 'Offerte Getekend 🎉' },
-                    { id: 'internal_viewed', label: 'Offerte Bekeken 👀' },
-                    { id: 'internal_feedback', label: 'Nieuwe Reactie 💬' }
+                    { id: 'internal_signed', label: 'Offerte getekend' },
+                    { id: 'internal_viewed', label: 'Offerte bekeken' },
+                    { id: 'internal_feedback', label: 'Nieuwe reactie' }
                   ].map(t => (
-                    <button key={t.id} onClick={() => setActiveEmailTab(t.id)} className={`w-full text-left px-3 py-2.5 rounded-lg text-xs font-bold transition-all ${activeEmailTab === t.id ? 'bg-[#7b68ee] text-white shadow-md' : 'text-slate-600 hover:bg-slate-200/50'}`}>
+                    <button key={t.id} onClick={() => setActiveEmailTab(t.id)} className={`w-full text-left px-3 py-2.5 rounded-control text-xs font-medium transition-colors ${activeEmailTab === t.id ? 'bg-selected text-ink' : 'text-ink-muted hover:bg-line-strong'}`}>
                       {t.label}
                     </button>
                   ))}
@@ -588,29 +593,29 @@ export const Settings = ({ viewMode = 'agency' }: { viewMode?: 'agency' | 'clien
               </div>
 
               {/* Right side: Editor */}
-              <div className="flex-1 p-8 bg-white flex flex-col">
-                <div className="p-4 rounded-xl bg-[#7b68ee]/5 border border-[#7b68ee]/20 mb-6">
-                  <p className="text-[10px] text-slate-600 font-medium leading-relaxed">
-                    Gebruik <strong className="text-[#7b68ee]">{'{klantnaam}'}</strong>, <strong className="text-[#7b68ee]">{'{bedrijfsnaam}'}</strong>, <strong className="text-[#7b68ee]">{'{portaal_link}'}</strong> of <strong className="text-[#7b68ee]">{'{offerte_nummer}'}</strong> om de mails te personaliseren.
+              <div className="flex-1 p-6 bg-white flex flex-col">
+                <div className="p-4 rounded-card bg-hover border border-line-strong mb-6">
+                  <p className="text-xs text-ink-muted leading-relaxed">
+                    Gebruik <strong className="text-ink">{'{klantnaam}'}</strong>, <strong className="text-ink">{'{bedrijfsnaam}'}</strong>, <strong className="text-ink">{'{portaal_link}'}</strong> of <strong className="text-ink">{'{offerte_nummer}'}</strong> om de mails te personaliseren.
                   </p>
                 </div>
 
                 <div className="space-y-4 flex-1">
                   <div className="space-y-1.5">
-                    <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Onderwerp</label>
+                    <label className="text-xs font-semibold text-ink-subtle">Onderwerp</label>
                     <input 
                       type="text" 
                       value={templates[activeEmailTab].subject} 
                       onChange={(e) => updateTemplate(activeEmailTab, 'subject', e.target.value)} 
-                      className="w-full p-3 rounded-xl bg-slate-50 border border-slate-200 text-sm font-bold text-slate-900 focus:ring-2 focus:ring-[#7b68ee] outline-none" 
+                      className="w-full min-h-11 px-3 py-1.5 sm:min-h-9 rounded-control text-sm text-ink border border-line-strong bg-panel outline-none focus:border-ink focus:ring-2 focus:ring-ink/15" 
                     />
                   </div>
                   <div className="space-y-1.5 h-full flex flex-col">
-                    <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Bericht (HTML Body)</label>
+                    <label className="text-xs font-semibold text-ink-subtle">Bericht (HTML Body)</label>
                     <textarea 
                       value={templates[activeEmailTab].body} 
                       onChange={(e) => updateTemplate(activeEmailTab, 'body', e.target.value)} 
-                      className="w-full flex-1 min-h-[300px] p-4 rounded-xl bg-slate-50 border border-slate-200 text-sm font-medium text-slate-800 focus:ring-2 focus:ring-[#7b68ee] outline-none resize-none leading-relaxed"
+                      className="w-full flex-1 min-h-[300px] p-4 rounded-control text-sm text-ink resize-none leading-relaxed border border-line-strong bg-panel outline-none focus:border-ink focus:ring-2 focus:ring-ink/15"
                     ></textarea>
                   </div>
                 </div>

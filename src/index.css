@@ -37,11 +37,81 @@
   --radius-lg: 0.5rem;
   --radius-xl: 0.75rem;
   --radius-2xl: 1rem;
+
+  /* ------------------------------------------------------------------
+     Studio Graaf designsysteem. Nieuwe en omgebouwde schermen gebruiken
+     enkel deze tokens, via de bouwstenen in components/kit.tsx.
+     ------------------------------------------------------------------ */
+  --color-canvas: #f7f8f5;
+  --color-panel: #ffffff;
+  --color-hover: #f0f2ec;
+  --color-selected: #e9ece3;
+  --color-line: #e5e7e0;
+  --color-line-strong: #d2d5cb;
+
+  --color-ink: #14160f;
+  --color-ink-muted: #54584d;
+  --color-ink-subtle: #686c61;
+
+  /* Limoen is enkel vulkleur, nooit tekst op wit (te weinig contrast). */
+  --color-accent: #c1ed00;
+
+  --color-success: #1b6e37;
+  --color-success-soft: #e6f4ea;
+  --color-warning: #874d00;
+  --color-warning-soft: #fcf0da;
+  --color-danger: #b42318;
+  --color-danger-soft: #fdecea;
+  --color-danger-bright: #ffb4a9; /* negatief bedrag op zwart */
+  --color-info: #1d5aa3;
+  --color-info-soft: #e8f1fb;
+
+  --radius-control: 0.5rem;
+  --radius-card: 0.75rem;
+
+  /* Enkel voor wat boven de pagina zweeft: menu's, lades, modals. */
+  --shadow-overlay: 0 8px 28px rgb(20 22 15 / 0.14);
 }
 
 @layer base {
+  /* Alle keuzelijsten krijgen hetzelfde pijltje; `appearance-none` slaat dit over. */
+  select:not(.appearance-none):not([multiple]) {
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%2355584d' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4.5 6.5 3.5 3.5 3.5-3.5'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.5rem center;
+    padding-right: 1.875rem !important;
+  }
+
   body {
-    @apply bg-surface text-on-surface font-body antialiased;
+    @apply bg-panel text-ink font-body antialiased;
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  [role='button']:focus-visible {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 2px;
+  }
+
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+
+  input[type='checkbox'],
+  input[type='radio'],
+  input[type='range'] {
+    accent-color: var(--color-ink);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
   }
 }
 

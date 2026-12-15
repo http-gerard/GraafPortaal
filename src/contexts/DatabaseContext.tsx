@@ -61,17 +61,27 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       }));
       setTeamMembers(mappedTeam);
 
-      const mappedClients = (clientsData || []).map(c => ({
-        id: c.id,
-        name: c.name,
-        industry: c.industry || '',
-        logo: c.logo || '',
-        status: c.status,
-        activeProjects: 0,
-        address: c.address || '',
-        contactPerson: mappedTeam.find(t => t.id === c.contact_person_id) || mappedTeam[0],
-        lastActivity: c.last_activity
-      }));
+      const mappedClients = (clientsData || []).map(c => {
+        const primaryClientContact = (contactsData || []).find((ct: any) => ct.client_id === c.id);
+        return {
+          id: c.id,
+          name: c.name,
+          industry: c.industry || '',
+          logo: c.logo || '',
+          status: c.status,
+          activeProjects: 0,
+          address: c.address || '',
+          contactPerson: primaryClientContact
+            ? {
+                id: primaryClientContact.id,
+                name: primaryClientContact.name,
+                role: primaryClientContact.role || 'Primair contact',
+                avatar: '',
+              }
+            : { id: '', name: 'Geen contactpersoon', role: '', avatar: '' },
+          lastActivity: c.last_activity
+        };
+      });
       setClients(mappedClients);
 
       const mappedProjects = (projectsData || []).map(p => ({

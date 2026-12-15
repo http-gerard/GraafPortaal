@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { MessageSquare, ExternalLink, CheckCircle2, Link as LinkIcon, Send, Clock, PlusCircle } from 'lucide-react';
+import { Plus, MessageSquare, ExternalLink, CheckCircle2, Link as LinkIcon, Send, Clock, PlusCircle } from 'lucide-react';
 import { Badge, Button } from './UI';
 import { cn } from '../lib/utils';
 import { motion, AnimatePresence } from 'motion/react';
@@ -92,15 +92,15 @@ export const ClientFeedbackRequest = ({ viewMode }: ClientFeedbackRequestProps) 
   };
 
   return (
-    <section className="bg-white rounded-xl border border-slate-200 shadow-sm mt-8 overflow-hidden">
-      <div className="p-8 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
+    <section className="bg-white rounded-card border border-line mt-8 overflow-hidden">
+      <div className="p-6 border-b border-line flex items-center justify-between bg-canvas">
         <div className="flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-[#7b68ee]/10 flex items-center justify-center">
-            <MessageSquare className="text-[#7b68ee]" size={24} />
+          <div className="w-12 h-12 rounded-control bg-selected flex items-center justify-center">
+            <MessageSquare className="text-ink" size={24} />
           </div>
           <div>
-            <h2 className="text-xl font-bold text-slate-900">Review & Feedback Centrum</h2>
-            <p className="text-sm text-slate-500 mt-1">Vraag en beheer feedback op opleveringen en links.</p>
+            <h2 className="text-base font-semibold text-ink">Review & Feedback Centrum</h2>
+            <p className="text-sm text-ink-muted mt-1">Vraag en beheer feedback op opleveringen en links.</p>
           </div>
         </div>
         {viewMode === 'agency' && (
@@ -110,7 +110,7 @@ export const ClientFeedbackRequest = ({ viewMode }: ClientFeedbackRequestProps) 
             variant={isCreating ? "ghost" : "primary"}
             className="flex items-center gap-2"
           >
-            {isCreating ? 'Annuleren' : <><PlusCircle size={18} /> Nieuw Feedback Verzoek</>}
+            {isCreating ? 'Annuleren' : <><Plus size={16} /> Nieuw Feedback Verzoek</>}
           </Button>
         )}
       </div>
@@ -121,29 +121,29 @@ export const ClientFeedbackRequest = ({ viewMode }: ClientFeedbackRequestProps) 
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: 'auto', opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
-            className="border-b border-slate-100 bg-[#7b68ee]/5 overflow-hidden"
+            className="border-b border-line bg-hover overflow-hidden"
           >
-            <div className="p-8">
-              <h3 className="text-base font-bold text-slate-800 mb-4">Maak een nieuw verzoek aan</h3>
+            <div className="p-6">
+              <h3 className="text-base font-semibold text-ink mb-4">Maak een nieuw verzoek aan</h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">Titel van Oplevering</label>
+                  <label className="block text-xs font-semibold text-ink-muted mb-1">Titel van Oplevering</label>
                   <input 
                     type="text" 
                     placeholder="bijv. Prototype Website"
                     value={newTitle}
                     onChange={(e) => setNewTitle(e.target.value)}
-                    className="w-full px-4 py-3 bg-white border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#7b68ee]/20 focus:border-[#7b68ee]"
+                    className="w-full px-3 min-h-11 py-1.5 sm:min-h-9 rounded-control text-sm border border-line-strong bg-panel outline-none focus:border-ink focus:ring-2 focus:ring-ink/15"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">URL (Link naar bestand/design)</label>
+                  <label className="block text-xs font-semibold text-ink-muted mb-1">URL (Link naar bestand/design)</label>
                   <input 
                     type="text" 
                     placeholder="https://..."
                     value={newUrl}
                     onChange={(e) => setNewUrl(e.target.value)}
-                    className="w-full px-4 py-3 bg-white border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#7b68ee]/20 focus:border-[#7b68ee]"
+                    className="w-full px-3 min-h-11 py-1.5 sm:min-h-9 rounded-control text-sm border border-line-strong bg-panel outline-none focus:border-ink focus:ring-2 focus:ring-ink/15"
                   />
                 </div>
               </div>
@@ -157,22 +157,22 @@ export const ClientFeedbackRequest = ({ viewMode }: ClientFeedbackRequestProps) 
         )}
       </AnimatePresence>
 
-      <div className="divide-y divide-slate-100">
+      <div className="divide-y divide-line">
         {requests.length === 0 ? (
-          <div className="p-12 text-center text-slate-500 flex flex-col items-center">
-            <div className="w-16 h-16 bg-slate-100 rounded-full flex items-center justify-center mb-4">
-              <MessageSquare className="text-slate-300" size={32} />
+          <div className="p-6 text-center text-ink-muted flex flex-col items-center">
+            <div className="w-16 h-16 bg-hover rounded-full flex items-center justify-center mb-4">
+              <MessageSquare className="text-ink-subtle" size={32} />
             </div>
-            <p className="text-lg font-medium text-slate-700">Geen openstaande reviews</p>
+            <p className="text-base font-medium text-ink-muted">Geen openstaande reviews</p>
             <p className="text-sm mt-1 max-w-sm">Wanneer je ontwerpen of bestanden deelt, kun je hier specifiek om goedkeuring en feedback vragen.</p>
           </div>
         ) : (
           requests.map(req => (
-            <div key={req.id} className={cn("p-8 transition-colors", activeRequestId === req.id ? "bg-white" : "bg-slate-50/50 hover:bg-slate-50")}>
+            <div key={req.id} className={cn("p-6 transition-colors", activeRequestId === req.id ? "bg-white" : "bg-canvas hover:bg-hover")}>
               <div className="flex items-start justify-between">
                 <div className="flex-1">
                   <div className="flex items-center gap-4 mb-2">
-                    <h3 className="text-xl font-bold text-slate-900">{req.title}</h3>
+                    <h3 className="text-base font-semibold text-ink">{req.title}</h3>
                     <Badge variant={req.status === 'reviewed' ? 'healthy' : 'on-hold'} className="text-xs px-3 py-1">
                       {req.status === 'reviewed' ? 'Afgerond & Beoordeeld' : 'Wacht op feedback'}
                     </Badge>
@@ -182,11 +182,11 @@ export const ClientFeedbackRequest = ({ viewMode }: ClientFeedbackRequestProps) 
                       href={req.url} 
                       target="_blank" 
                       rel="noopener noreferrer"
-                      className="flex items-center gap-2 text-sm font-semibold text-[#7b68ee] bg-[#7b68ee]/10 px-4 py-2 rounded-lg hover:bg-[#7b68ee]/20 transition-colors"
+                      className="flex items-center gap-2 text-sm font-medium text-ink bg-selected px-3.5 min-h-11 py-1.5 sm:min-h-9 rounded-control hover:bg-line-strong transition-colors"
                     >
                       <LinkIcon size={16} /> Open Bestand / Link
                     </a>
-                    <span className="flex items-center gap-1 text-sm text-slate-500 font-medium">
+                    <span className="flex items-center gap-1 text-sm text-ink-muted font-medium">
                       <Clock size={14} /> Gevraagd op {req.date.toLocaleDateString('nl-BE')}
                     </span>
                   </div>
@@ -212,35 +212,35 @@ export const ClientFeedbackRequest = ({ viewMode }: ClientFeedbackRequestProps) 
                     exit={{ height: 0, opacity: 0 }}
                     className="overflow-hidden"
                   >
-                    <div className="mt-8 border border-slate-200 rounded-xl bg-white shadow-sm overflow-hidden">
+                    <div className="mt-8 border border-line rounded-card bg-white overflow-hidden">
                       {/* Feedback Points List */}
-                      <div className="p-6 bg-slate-50 border-b border-slate-200">
-                        <h4 className="text-sm font-bold text-slate-800 mb-4">Feedback Punten ({req.points.length})</h4>
+                      <div className="p-6 bg-canvas border-b border-line">
+                        <h4 className="text-sm font-semibold text-ink mb-4">Feedback Punten ({req.points.length})</h4>
                         {req.points.length === 0 ? (
-                          <p className="text-sm text-slate-500 italic bg-white p-4 rounded-lg border border-slate-100 text-center">
+                          <p className="text-sm text-ink-muted bg-white p-4 rounded-card border border-line text-center">
                             Nog geen feedback gegeven.
                           </p>
                         ) : (
                           <div className="space-y-3">
                             {req.points.map((point, idx) => (
-                              <div key={point.id} className={cn("flex items-start gap-4 p-4 rounded-lg border transition-colors", point.resolved ? "bg-slate-100/50 border-slate-200" : "bg-white border-slate-200 shadow-sm")}>
+                              <div key={point.id} className={cn("flex items-start gap-4 p-4 rounded-card border transition-colors", point.resolved ? "bg-hover border-line" : "bg-white border-line")}>
                                 <div className="mt-0.5">
                                   <button 
                                     onClick={() => handleToggleResolve(req.id, point.id)}
                                     disabled={viewMode === 'client'}
                                     className={cn(
-                                      "w-6 h-6 rounded-full border-2 flex items-center justify-center transition-colors shadow-sm",
+                                      "w-6 h-6 rounded-full border-2 flex items-center justify-center transition-colors",
                                       point.resolved 
-                                        ? "bg-emerald-500 border-emerald-500 text-white" 
-                                        : "bg-white border-slate-300 text-transparent hover:border-[#7b68ee]"
+                                        ? "bg-success border-success text-white" 
+                                        : "bg-white border-line-strong text-transparent hover:border-ink"
                                     )}
                                     title={viewMode === 'client' ? "Alleen het bureau kan punten afvinken" : "Markeer als opgelost"}
                                   >
                                     <CheckCircle2 size={14} />
                                   </button>
                                 </div>
-                                <div className={cn("flex-1 text-sm leading-relaxed", point.resolved ? "text-slate-400 line-through" : "text-slate-800")}>
-                                  <span className="font-bold text-slate-400 mr-2">{idx + 1}.</span>
+                                <div className={cn("flex-1 text-sm leading-relaxed", point.resolved ? "text-ink-subtle line-through" : "text-ink")}>
+                                  <span className="font-semibold text-ink-subtle mr-2">{idx + 1}.</span>
                                   {point.text}
                                 </div>
                               </div>
@@ -254,7 +254,7 @@ export const ClientFeedbackRequest = ({ viewMode }: ClientFeedbackRequestProps) 
                         <div className="p-6 bg-white">
                           {viewMode === 'client' ? (
                             <div className="space-y-4">
-                              <label className="block text-sm font-bold text-slate-800">Voeg een nieuw puntje toe</label>
+                              <label className="block text-sm font-semibold text-ink">Voeg een nieuw puntje toe</label>
                               <div className="flex items-start gap-3">
                                 <textarea 
                                   placeholder="Beschrijf je feedback (bijv. 'De titel op de homepage mag groter')..."
@@ -267,15 +267,15 @@ export const ClientFeedbackRequest = ({ viewMode }: ClientFeedbackRequestProps) 
                                     }
                                   }}
                                   rows={2}
-                                  className="flex-1 px-4 py-3 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#7b68ee]/20 focus:border-[#7b68ee] resize-none"
+                                  className="flex-1 px-4 py-3 rounded-control text-sm resize-none border border-line-strong bg-panel outline-none focus:border-ink focus:ring-2 focus:ring-ink/15"
                                 />
                                 <Button size="lg" onClick={() => handleAddFeedbackPoint(req.id)} disabled={!newFeedbackPoint.trim()} className="h-[68px]">
                                   Punt Toevoegen
                                 </Button>
                               </div>
                               
-                              <div className="flex justify-between items-center pt-6 mt-4 border-t border-slate-100">
-                                <p className="text-xs text-slate-500">Klik op enter om snel een puntje toe te voegen.</p>
+                              <div className="flex justify-between items-center pt-6 mt-4 border-t border-line">
+                                <p className="text-xs text-ink-muted">Klik op enter om snel een puntje toe te voegen.</p>
                                 <Button size="md" variant="primary" onClick={() => {
                                   handleMarkAsReviewed(req.id);
                                   setActiveRequestId(null);
@@ -285,20 +285,20 @@ export const ClientFeedbackRequest = ({ viewMode }: ClientFeedbackRequestProps) 
                               </div>
                             </div>
                           ) : (
-                            <div className="flex items-center gap-3 text-sm text-slate-500 bg-slate-50 p-4 rounded-lg border border-slate-100">
-                              <div className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
+                            <div className="flex items-center gap-3 text-sm text-ink-muted bg-canvas p-4 rounded-card border border-line">
+                              <div className="w-2 h-2 rounded-full bg-warning animate-pulse" />
                               Wachten tot de klant zijn/haar feedback heeft afgerond...
                             </div>
                           )}
                         </div>
                       ) : (
-                        <div className="p-6 bg-emerald-50/50 border-t border-slate-100">
-                          <div className="flex items-center gap-3 text-emerald-700">
-                            <div className="w-8 h-8 rounded-full bg-emerald-100 flex items-center justify-center">
+                        <div className="p-6 bg-success-soft border-t border-line">
+                          <div className="flex items-center gap-3 text-success">
+                            <div className="w-8 h-8 rounded-full bg-success-soft flex items-center justify-center">
                               <CheckCircle2 size={18} />
                             </div>
                             <div>
-                              <p className="text-sm font-bold">Feedback Ronde Afgerond</p>
+                              <p className="text-sm font-semibold">Feedback Ronde Afgerond</p>
                               <p className="text-xs mt-0.5 opacity-80">
                                 {viewMode === 'agency' 
                                   ? 'De klant heeft de feedback afgerond. Je kan nu de puntjes afwerken.' 
@@ -323,10 +323,10 @@ export const ClientFeedbackRequest = ({ viewMode }: ClientFeedbackRequestProps) 
             initial={{ opacity: 0, y: 50, scale: 0.9 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 20, scale: 0.9 }}
-            className="fixed bottom-6 right-6 z-[999] bg-slate-900 text-white px-6 py-4 rounded-xl shadow-2xl flex items-center gap-3"
+            className="fixed bottom-6 right-6 z-[999] bg-ink text-white px-6 py-4 rounded-card shadow-overlay flex items-center gap-3"
           >
-            <CheckCircle2 size={20} className="text-emerald-400" />
-            <span className="text-sm font-bold">{toastMessage}</span>
+            <CheckCircle2 size={20} className="text-accent" />
+            <span className="text-sm font-semibold">{toastMessage}</span>
           </motion.div>
         )}
       </AnimatePresence>

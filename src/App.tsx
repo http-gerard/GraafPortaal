@@ -11,7 +11,7 @@ import { DatabaseProvider } from './contexts/DatabaseContext';
 import * as React from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Plus } from 'lucide-react';
-import { TopBar } from './components/Navigation';
+import { Sidebar } from './components/Sidebar';
 import { Dashboard } from './components/Dashboard';
 import { Tasks } from './components/Tasks';
 import { Clients } from './components/Clients';
@@ -24,6 +24,10 @@ import { TicketOverview } from './components/TicketOverview';
 import { Settings } from './components/Settings';
 import { ClientDetails } from './components/ClientDetails';
 import { Agenda } from './components/Agenda';
+import { InternalHub } from './components/InternalHub';
+import { BalanceTool } from './components/BalanceTool';
+import { MonthlyProjects } from './components/MonthlyProjects';
+import { BtwTool } from './components/BtwTool';
 import OffertoolApp from './offertool/App';
 
 export default function App() {
@@ -35,21 +39,60 @@ export default function App() {
     if (window.location.hash.includes('type=invite') || window.location.hash.includes('type=recovery')) {
       setNeedsPassword(true);
     }
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session);
+
+    let settled = false;
+    const finishCheck = (sess: any) => {
+      if (settled) return;
+      settled = true;
+      setSession(sess);
       setIsCheckingAuth(false);
-    });
+    };
+
+    const timeout = setTimeout(() => {
+      finishCheck(null);
+    }, 4000);
+
+    supabase.auth
+      .getSession()
+      .then(({ data: { session } }) => {
+        clearTimeout(timeout);
+        finishCheck(session);
+      })
+      .catch(() => {
+        clearTimeout(timeout);
+        finishCheck(null);
+      });
 
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, session) => {
+      clearTimeout(timeout);
+      settled = true;
       setSession(session);
+      setIsCheckingAuth(false);
     });
 
-    return () => subscription.unsubscribe();
+    return () => {
+      clearTimeout(timeout);
+      subscription.unsubscribe();
+    };
   }, []);
 
-  const [activeTab, setActiveTab] = React.useState('overview');
+  const [activeTab, setActiveTabState] = React.useState(() => {
+    try {
+      return sessionStorage.getItem('graaf_active_tab') || 'overview';
+    } catch {
+      return 'overview';
+    }
+  });
+  const setActiveTab = React.useCallback((tab: string) => {
+    setActiveTabState(tab);
+    try {
+      sessionStorage.setItem('graaf_active_tab', tab);
+    } catch {
+      // ignore
+    }
+  }, []);
   const [viewMode, setViewMode] = React.useState<'agency' | 'client'>('agency');
 
   // Set role automatically based on metadata or email when session loads
@@ -77,8 +120,20 @@ export default function App() {
     }
   }, [session]);
   const [isTaskModalOpen, setIsTaskModalOpen] = React.useState(false);
-  const [selectedProjectId, setSelectedProjectId] = React.useState<string | null>(null);
-  const [selectedClientId, setSelectedClientId] = React.useState<string | null>(null);
+  const [selectedProjectId, setSelectedProjectId] = React.useState<string | null>(() => {
+    try {
+      return sessionStorage.getItem('graaf_selected_project_id');
+    } catch {
+      return null;
+    }
+  });
+  const [selectedClientId, setSelectedClientId] = React.useState<string | null>(() => {
+    try {
+      return sessionStorage.getItem('graaf_selected_client_id');
+    } catch {
+      return null;
+    }
+  });
   const [portalClientId, setPortalClientId] = React.useState<string | null>(null);
 
   React.useEffect(() => {
@@ -99,12 +154,31 @@ export default function App() {
 
   const handleViewProject = (id: string) => {
     setSelectedProjectId(id);
+    try {
+      sessionStorage.setItem('graaf_selected_project_id', id);
+    } catch {
+      // ignore
+    }
     setActiveTab('project-details');
   };
 
   const handleViewClient = (id: string) => {
     setSelectedClientId(id);
+    try {
+      sessionStorage.setItem('graaf_selected_client_id', id);
+    } catch {
+      // ignore
+    }
     setActiveTab('client-details');
+  };
+
+  const handleNavigateToMonthly = () => {
+    try {
+      sessionStorage.setItem('graaf_intern_subtab', 'monthly');
+    } catch {
+      // ignore
+    }
+    setActiveTab('intern');
   };
 
   const renderView = () => {
@@ -144,7 +218,13 @@ export default function App() {
 
     switch (activeTab) {
       case 'overview':
-        return <Dashboard onViewProject={handleViewProject} />;
+        return (
+          <Dashboard
+            onViewProject={handleViewProject}
+            onNavigate={setActiveTab}
+            onAddTask={() => setIsTaskModalOpen(true)}
+          />
+        );
       case 'projects':
         return <Projects onViewProject={handleViewProject} />;
       case 'agenda':
@@ -158,22 +238,43 @@ export default function App() {
             onAddTask={() => setIsTaskModalOpen(true)}
             onNavigateToProject={handleViewProject}
             onNavigateToClient={handleViewClient}
+            onNavigateToMonthly={handleNavigateToMonthly}
             viewMode={viewMode}
           />
         );
       case 'tasks':
         return <Tasks onNavigateToProject={handleViewProject} onNavigateToClient={handleViewClient} onAddTask={() => setIsTaskModalOpen(true)} />;
+      case 'intern':
+        return <InternalHub onNavigateToClient={handleViewClient} onNavigateToProject={handleViewProject} />;
       case 'tickets':
         return <TicketOverview />;
+      case 'balance':
+        return <InternalHub initialSubTab="balance" onNavigateToClient={handleViewClient} onNavigateToProject={handleViewProject} />;
+      case 'btw':
+        return <InternalHub initialSubTab="btw" onNavigateToClient={handleViewClient} onNavigateToProject={handleViewProject} />;
+      case 'monthly':
+        return <InternalHub initialSubTab="monthly" onNavigateToClient={handleViewClient} onNavigateToProject={handleViewProject} />;
       case 'client-details':
-        return <ClientDetails clientId={selectedClientId || undefined} />;
+        return (
+          <ClientDetails
+            clientId={selectedClientId || undefined}
+            onNavigateToProject={handleViewProject}
+            onNavigateToMonthly={handleNavigateToMonthly}
+          />
+        );
       case 'team':
         return <Clients onViewClient={handleViewClient} />;
 
       case 'settings':
           return <Settings viewMode={viewMode} />;
       default:
-        return <Dashboard onViewProject={handleViewProject} />;
+        return (
+          <Dashboard
+            onViewProject={handleViewProject}
+            onNavigate={setActiveTab}
+            onAddTask={() => setIsTaskModalOpen(true)}
+          />
+        );
     }
   };
 
@@ -182,7 +283,7 @@ export default function App() {
   const isProspectQuoteView = new URLSearchParams(window.location.search).get('view') === 'client';
 
   if (isCheckingAuth && !isProspectQuoteView) {
-    return <div className="min-h-screen bg-slate-50 flex items-center justify-center"><div className="w-8 h-8 border-4 border-[#7b68ee] border-t-transparent rounded-full animate-spin"></div></div>;
+    return <div className="min-h-screen bg-canvas flex items-center justify-center"><div className="w-8 h-8 border-4 border-ink border-t-transparent rounded-full animate-spin"></div></div>;
   }
 
   if (!session && !isProspectQuoteView) {
@@ -200,16 +301,11 @@ export default function App() {
 
   return (
     <DatabaseProvider>
-      <div className="min-h-screen bg-slate-50 text-slate-800 font-body">
-      <TopBar 
-        activeTab={activeTab} 
-        setActiveTab={setActiveTab} 
-        viewMode={viewMode} 
-        setViewMode={setViewMode} 
-      />
-      
-      <main className="min-h-screen flex flex-col">
-        <div className="flex-1 p-8 lg:p-12 max-w-7xl mx-auto w-full">
+      <div className="min-h-screen bg-panel font-body text-ink lg:flex">
+      <Sidebar activeTab={activeTab} setActiveTab={setActiveTab} viewMode={viewMode} />
+
+      <main className="flex min-h-screen min-w-0 flex-1 flex-col">
+        <div className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-8 lg:py-10">
           <AnimatePresence mode="wait">
             <motion.div
               key={`${viewMode}-${activeTab}`}

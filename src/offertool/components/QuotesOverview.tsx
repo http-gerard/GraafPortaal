@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { QuoteData } from '../types';
+import { BillitOrder, fetchBillitOrders } from '../../lib/portalApi';
 import { 
   Plus, 
   Search, 
@@ -14,18 +15,23 @@ import {
   Receipt,
   Activity,
   CheckCircle2,
-  PenTool
+  PenTool,
+  Presentation,
+  RefreshCw,
+  Rocket
 } from 'lucide-react';
 
 interface QuotesOverviewProps {
   onShowToast?: (msg: string) => void;
   quotes: QuoteData[];
   currentQuoteId: string;
-  onSelectQuote: (id: string, targetTab?: 'builder' | 'preview') => void;
+  onSelectQuote: (id: string, targetTab?: 'builder' | 'presentation' | 'preview') => void;
   onCreateQuote: () => void;
   onOpenAiGenerator: () => void;
   onDuplicateQuote: (id: string) => void;
   onDeleteQuote: (id: string) => void;
+  onLaunchProject?: (quote: QuoteData) => void;
+  launchingQuoteId?: string | null;
 }
 
 export const QuotesOverview: React.FC<QuotesOverviewProps> = ({
@@ -37,9 +43,40 @@ export const QuotesOverview: React.FC<QuotesOverviewProps> = ({
   onDuplicateQuote,
   onDeleteQuote,
   onShowToast,
+  onLaunchProject,
+  launchingQuoteId,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [billitOrders, setBillitOrders] = useState<BillitOrder[]>([]);
+  const [billitLoading, setBillitLoading] = useState(false);
+
+  const loadBillit = async (force = false) => {
+    setBillitLoading(true);
+    try {
+      const orders = await fetchBillitOrders(force);
+      setBillitOrders(orders);
+    } catch {
+      // ignore if Billit unavailable
+    } finally {
+      setBillitLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadBillit(false);
+  }, []);
+
+  const findBillitMatches = (q: QuoteData): BillitOrder[] => {
+    const company = (q.client?.companyName || '').trim().toLowerCase();
+    const num = (q.quoteNumber || '').trim().toLowerCase();
+    if (!company && !num) return [];
+    return billitOrders.filter((o) => {
+      const cp = (o.counterPartyName || '').toLowerCase();
+      const ref = `${o.orderNumber} ${o.reference}`.toLowerCase();
+      return (company && company.length > 2 && (cp.includes(company) || company.includes(cp))) || (num && ref.includes(num));
+    });
+  };
 
   // Helper to calculate totals
   const getQuoteTotals = (q: QuoteData) => {
@@ -73,24 +110,34 @@ export const QuotesOverview: React.FC<QuotesOverviewProps> = ({
   });
 
   return (
-    <div className="max-w-[1400px] mx-auto px-4 py-6 space-y-5">
+    <div className="space-y-6">
       
       {/* Top Header Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white border border-slate-200 rounded-lg p-5 shadow-xs">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl font-semibold text-[#1e293b]">
-            Mijn Offertes
+          <h1 className="text-2xl font-semibold text-ink">
+            Offertes
           </h1>
-          <p className="text-xs text-slate-500 mt-0.5">
+          <p className="text-sm text-ink-muted mt-1">
             Overzicht van al uw offertes met live engagement tracking, facturatiekoppeling en AI generatie.
           </p>
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="flex items-center gap-2 sm:shrink-0 flex-wrap">
+          <button
+            onClick={() => loadBillit(true)}
+            disabled={billitLoading}
+            className="inline-flex items-center justify-center gap-1.5 px-3.5 min-h-11 py-1.5 sm:min-h-9 bg-white hover:bg-hover border border-line text-ink-muted text-sm font-medium rounded-control transition-colors cursor-pointer"
+            title="Live betaal- en verzendstatus ophalen uit Billit (alleen lezen)"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 text-ink ${billitLoading ? 'animate-spin' : ''}`} />
+            <span>Billit Status Sync</span>
+          </button>
+
           {/* AI Generator Button */}
           <button
             onClick={onOpenAiGenerator}
-            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-[#7b68ee]/10 hover:bg-[#7b68ee]/20 text-[#7b68ee] text-xs font-semibold rounded-md shadow-xs transition-all active:scale-95 shrink-0 cursor-pointer"
+            className="inline-flex items-center justify-center gap-2 px-3.5 min-h-11 py-1.5 sm:min-h-9 bg-selected hover:bg-line-strong text-ink text-sm font-medium rounded-control transition-colors shrink-0 cursor-pointer"
           >
             <Sparkles className="w-4 h-4 fill-current" />
             <span>AI Offerte via Notities</span>
@@ -99,7 +146,7 @@ export const QuotesOverview: React.FC<QuotesOverviewProps> = ({
           {/* New Blank Quote Button */}
           <button
             onClick={onCreateQuote}
-            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-[#7b68ee] hover:bg-[#6a5ad6] text-white text-xs font-semibold rounded-md shadow-xs transition-all active:scale-95 shrink-0 cursor-pointer"
+            className="inline-flex items-center justify-center gap-2 px-3.5 min-h-11 py-1.5 sm:min-h-9 bg-ink hover:bg-ink/85 text-white text-sm font-medium rounded-control transition-colors shrink-0 cursor-pointer"
           >
             <Plus className="w-4 h-4 text-white" />
             <span>Nieuwe Offerte</span>
@@ -108,15 +155,15 @@ export const QuotesOverview: React.FC<QuotesOverviewProps> = ({
       </div>
 
       {/* Search Bar */}
-      <div className="bg-white border border-slate-200 rounded-lg p-3 shadow-xs">
+      <div className="p-0">
         <div className="relative">
-          <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" />
+          <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-muted" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Zoek op klantnaam, project of offertenummer..."
-            className="w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-md text-xs text-[#1e293b] focus:outline-none focus:border-[#7b68ee] focus:ring-1 focus:ring-[#7b68ee]/30 focus:bg-white placeholder:text-slate-500"
+            className="w-full pl-10 pr-4 min-h-11 py-1.5 sm:min-h-9 rounded-control text-sm text-ink border border-line-strong bg-panel outline-none focus:border-ink focus:ring-2 focus:ring-ink/15"
           />
         </div>
       </div>
@@ -124,16 +171,16 @@ export const QuotesOverview: React.FC<QuotesOverviewProps> = ({
       {/* List of Quotes */}
       <div className="space-y-3">
         {filteredQuotes.length === 0 ? (
-          <div className="bg-white border border-slate-200 rounded-lg p-12 text-center shadow-xs">
-            <Layers className="w-10 h-10 text-[#D6D9DE] mx-auto mb-3" />
-            <h3 className="text-sm font-semibold text-[#1e293b]">Geen offertes gevonden</h3>
-            <p className="text-xs text-slate-500 mt-1">
+          <div className="bg-white border border-line rounded-card p-6 text-center">
+            <Layers className="w-10 h-10 text-ink-subtle mx-auto mb-3" />
+            <h3 className="text-sm font-semibold text-ink">Geen offertes gevonden</h3>
+            <p className="text-xs text-ink-muted mt-1">
               Er zijn geen offertes die overeenkomen met uw zoekopdracht.
             </p>
             {searchQuery && (
               <button
                 onClick={() => setSearchQuery('')}
-                className="mt-3 px-3.5 py-1.5 text-xs font-bold text-white bg-[#7b68ee] rounded-md hover:bg-[#6a5ad6] transition-colors"
+                className="mt-3 px-3.5 min-h-11 py-1.5 sm:min-h-9 text-sm font-medium text-white bg-ink rounded-control hover:bg-ink/85 transition-colors"
               >
                 Wis zoekopdracht
               </button>
@@ -149,13 +196,13 @@ export const QuotesOverview: React.FC<QuotesOverviewProps> = ({
             return (
               <div
                 key={q.id}
-                className="bg-white border border-slate-200 transition-all duration-150 rounded-lg p-4 shadow-xs hover:border-slate-900/40"
+                className="bg-white border border-line transition-colors duration-150 rounded-card p-4 hover:border-line-strong"
               >
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                   
                   {/* Left: Project & Client Details */}
                   <div className="flex items-start gap-3.5 min-w-0 flex-1">
-                    <div className="w-10 h-10 rounded-md bg-\[#7b68ee\]/10 flex items-center justify-center font-semibold text-[#7b68ee] text-sm shrink-0">
+                    <div className="w-10 h-10 rounded-md bg-selected flex items-center justify-center font-semibold text-ink text-sm shrink-0">
                       {q.client?.companyName ? q.client?.companyName.substring(0, 2).toUpperCase() : 'SG'}
                     </div>
 
@@ -163,33 +210,64 @@ export const QuotesOverview: React.FC<QuotesOverviewProps> = ({
                       <div className="flex flex-wrap items-center gap-2">
                         <button
                           onClick={() => onSelectQuote(q.id, isSigned ? 'preview' : 'builder')}
-                          className="font-semibold text-[#1e293b] text-sm hover:text-\[#7b68ee\] hover:underline text-left transition-colors cursor-pointer"
+                          className="font-medium text-ink text-sm hover:text-ink hover:underline text-left transition-colors cursor-pointer"
                         >
                           {q.projectName || 'Naamloos project'}
                         </button>
-                        <span className="text-[11px] font-mono font-bold text-slate-500 bg-slate-50 px-1.5 py-0.5 rounded border border-slate-200">
+                        <span className="text-xs tabular-nums font-semibold text-ink-muted bg-canvas px-1.5 py-0.5 rounded-md border border-line">
                           {q.quoteNumber}
                         </span>
                         
                         {/* Status Badges */}
                         {isSigned && (
-                          <span className="text-[10px] font-semibold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full flex items-center gap-1">
-                            <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                          <span className="text-xs font-semibold bg-success-soft text-success px-2 py-0.5 rounded-md flex items-center gap-1">
+                            <CheckCircle2 className="w-3 h-3 text-success" />
                             Ondertekend
                           </span>
                         )}
 
                         {invoiceCount > 0 && (
-                          <span className="text-[10px] font-semibold bg-blue-50 text-blue-700 px-2 py-0.5 rounded-full border border-blue-200">
+                          <span className="text-xs font-semibold bg-info-soft text-info px-2 py-0.5 rounded-md border border-info/25">
                             {invoiceCount}x Factuur
                           </span>
                         )}
 
+                        {(() => {
+                          const matches = findBillitMatches(q);
+                          if (matches.length === 0) return null;
+                          const paidOrder = matches.find((m) => m.paid);
+                          const sentOrder = matches.find((m) => m.isSent);
+                          const latest = paidOrder || sentOrder || matches[0];
+                          return (
+                            <span
+                              className={`text-xs font-semibold px-2 py-0.5 rounded-md border inline-flex items-center gap-1 ${
+                                latest.paid
+                                  ? 'bg-success-soft text-success border-success/25'
+                                  : latest.overdue
+                                  ? 'bg-danger-soft text-danger border-danger/25'
+                                  : latest.isSent
+                                  ? 'bg-info-soft text-info border-info/25'
+                                  : 'bg-hover text-ink-muted border-line'
+                              }`}
+                              title={`Billit #${latest.orderNumber} (${latest.counterPartyName}) — €${latest.totalIncl.toFixed(2)} incl. btw`}
+                            >
+                              <Receipt className="w-3 h-3" />
+                              {latest.paid
+                                ? `Billit: Betaald (#${latest.orderNumber})`
+                                : latest.overdue
+                                ? `Billit: Vervallen (#${latest.orderNumber})`
+                                : latest.isSent
+                                ? `Billit: Uitgestuurd (#${latest.orderNumber})`
+                                : `Billit: Concept (#${latest.orderNumber})`}
+                            </span>
+                          );
+                        })()}
+
 
                       </div>
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 mt-1">
-                        <span className="font-bold text-[#1e293b] flex items-center gap-1">
-                          <Building2 className="w-3.5 h-3.5 text-slate-500" />
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-muted mt-1">
+                        <span className="font-semibold text-ink flex items-center gap-1">
+                          <Building2 className="w-3.5 h-3.5 text-ink-muted" />
                           {q.client?.companyName || 'Geen klant ingevuld'}
                         </span>
                         {q.client?.contactPerson && (
@@ -200,7 +278,7 @@ export const QuotesOverview: React.FC<QuotesOverviewProps> = ({
                         )}
                         <span>•</span>
                         <span className="flex items-center gap-1">
-                          <Calendar className="w-3.5 h-3.5 text-slate-500" />
+                          <Calendar className="w-3.5 h-3.5 text-ink-muted" />
                           {q.createdAt}
                         </span>
                         <span>•</span>
@@ -210,26 +288,55 @@ export const QuotesOverview: React.FC<QuotesOverviewProps> = ({
                   </div>
 
                   {/* Right: Price & Quick Action Buttons */}
-                  <div className="flex items-center justify-between md:justify-end gap-4 shrink-0 pt-2 md:pt-0 border-t md:border-t-0 border-[#F0F1F3]">
+                  <div className="flex flex-wrap items-center justify-between md:justify-end gap-4 md:shrink-0 pt-2 md:pt-0 border-t md:border-t-0 border-line">
                     
                     {/* Amount */}
                     <div className="text-left md:text-right">
-                      <div className="text-sm font-semibold text-[#1e293b] font-mono">
+                      <div className="text-sm font-semibold text-ink tabular-nums">
                         € {(Number(finalOneOff) || 0).toLocaleString('nl-NL', { minimumFractionDigits: 0 })}
                       </div>
                       {monthlySubtotal > 0 && (
-                        <div className="text-[11px] font-bold text-white bg-[#7b68ee]/30 px-1.5 py-0.5 rounded">
+                        <div className="text-xs font-semibold text-ink bg-selected px-1.5 py-0.5 rounded-md mt-0.5">
                           + € {(Number(monthlySubtotal) || 0).toLocaleString('nl-NL')}/mnd
                         </div>
                       )}
                     </div>
 
                     {/* Actions */}
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {(q.status === 'akkoord' || !!q.digitalSignature) && onLaunchProject && (
+                        (q as any).launchedProjectId ? (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-success-soft text-success border border-success/25 text-xs font-semibold rounded-md">
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            <span className="hidden lg:inline">Gestart</span>
+                          </span>
+                        ) : (
+                          <button
+                            onClick={() => onLaunchProject(q)}
+                            disabled={launchingQuoteId === q.id}
+                            className="flex items-center gap-1.5 px-3.5 min-h-11 py-1.5 sm:min-h-9 bg-success hover:bg-success/85 text-white text-sm font-medium rounded-control transition-colors cursor-pointer disabled:opacity-50"
+                            title="Maak in 1 klik klant, project (5 fases) en OneDrive-map aan"
+                          >
+                            <Rocket className="w-3.5 h-3.5" />
+                            <span className="hidden lg:inline">
+                              {launchingQuoteId === q.id ? 'Opstarten...' : 'Start Project'}
+                            </span>
+                          </button>
+                        )
+                      )}
+
+                      <button
+                        onClick={() => onSelectQuote(q.id, 'presentation')}
+                        className="flex items-center gap-1.5 px-3.5 min-h-11 py-1.5 sm:min-h-9 bg-panel border border-line-strong hover:bg-hover text-ink text-sm font-medium rounded-control transition-colors cursor-pointer"
+                        title="Open Studio Graaf Presentatie & AI Sparring"
+                      >
+                        <Presentation className="w-3.5 h-3.5" />
+                        <span className="hidden lg:inline">Presentatie</span>
+                      </button>
 
                       <button
                         onClick={() => onSelectQuote(q.id, isSigned ? 'preview' : 'builder')}
-                        className="flex items-center gap-1.5 px-3 py-1.5 bg-[#7b68ee]/10 hover:bg-[#7b68ee]/20 text-[#7b68ee] text-xs font-semibold rounded-md transition-all shadow-xs cursor-pointer"
+                        className="flex items-center gap-1.5 px-3.5 min-h-11 py-1.5 sm:min-h-9 bg-selected hover:bg-line-strong text-ink text-sm font-medium rounded-control transition-colors cursor-pointer"
                         title="Offerte openen en bewerken"
                       >
                         <span>{isSigned ? 'Bekijken' : 'Aanpassen'}</span>
@@ -238,7 +345,7 @@ export const QuotesOverview: React.FC<QuotesOverviewProps> = ({
 
                       <button
                         onClick={() => onSelectQuote(q.id, 'preview')}
-                        className="p-1.5 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors border border-slate-200 cursor-pointer"
+                        className="p-1.5 text-ink-muted hover:text-ink hover:bg-selected rounded-control transition-colors border border-line cursor-pointer"
                         title="Bekijk PDF Voorbeeld"
                       >
                         <FileText className="w-4 h-4" />
@@ -264,7 +371,7 @@ export const QuotesOverview: React.FC<QuotesOverviewProps> = ({
               }
               document.body.removeChild(input);
                         }}
-                        className="p-1.5 text-slate-500 hover:text-[#7b68ee] hover:bg-[#7b68ee]/10 rounded-lg transition-colors border border-slate-200 cursor-pointer"
+                        className="p-1.5 text-ink-muted hover:text-ink hover:bg-selected rounded-control transition-colors border border-line cursor-pointer"
                         title="Kopieer unieke link voor de klant"
                       >
                         <Link className="w-4 h-4" />
@@ -272,7 +379,7 @@ export const QuotesOverview: React.FC<QuotesOverviewProps> = ({
 
                       <button
                         onClick={() => onDuplicateQuote(q.id)}
-                        className="p-1.5 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors border border-slate-200 cursor-pointer"
+                        className="p-1.5 text-ink-muted hover:text-ink hover:bg-selected rounded-control transition-colors border border-line cursor-pointer"
                         title="Dupliceer deze offerte"
                       >
                         <Copy className="w-4 h-4" />
@@ -285,10 +392,10 @@ export const QuotesOverview: React.FC<QuotesOverviewProps> = ({
                               onDeleteQuote(q.id);
                             }
                           }}
-                          className={`flex items-center p-1.5 rounded-lg transition-colors border cursor-pointer ${
+                          className={`flex items-center p-1.5 rounded-control transition-colors border cursor-pointer ${
                             confirmDeleteId === q.id 
-                              ? 'bg-rose-500 text-white border-rose-600' 
-                              : 'text-slate-500 hover:text-rose-600 hover:bg-rose-50 border-slate-200'
+                              ? 'bg-danger text-white border-danger' 
+                              : 'text-ink-muted hover:text-danger hover:bg-danger-soft border-line'
                           }`}
                           title="Verwijder offerte"
                         >

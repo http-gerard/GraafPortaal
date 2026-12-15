@@ -5,7 +5,7 @@ import { supabase } from '../lib/supabase';
 import { Badge, Button } from './UI';
 import { Task, TaskStatus } from '../types';
 import { useDatabase } from '../contexts/DatabaseContext';
-import { cn } from '../lib/utils';
+import { cn, formatDate } from '../lib/utils';
 
 interface TaskDetailOverlayProps {
   task: Task;
@@ -69,22 +69,21 @@ export const TaskDetailOverlay = ({
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
         onClick={onClose}
-        className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm" 
+        className="absolute inset-0 bg-ink/50" 
       />
       <motion.div 
         initial={{ x: '100%' }}
         animate={{ x: 0 }}
         exit={{ x: '100%' }}
         transition={{ type: 'spring', damping: 25, stiffness: 200 }}
-        className="relative w-full max-w-2xl h-full bg-white shadow-2xl shadow-slate-900/20 flex flex-col"
+        className="relative w-full max-w-2xl h-full bg-white shadow-overlay flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="p-8 flex-1 overflow-y-auto">
+        <div className="p-6 flex-1 overflow-y-auto">
           <header className="flex justify-between items-start mb-10">
             <div className="space-y-4">
               <div className="flex items-center gap-3">
-                <Badge variant="default" className="text-[10px] text-slate-400 font-bold">{task.id}</Badge>
-                <Badge variant="healthy" className="text-[10px] font-bold">{task.type === 'Extern' ? 'Extern' : 'Intern'}</Badge>
+                <Badge variant="healthy" className="text-xs font-semibold">{task.type === 'Extern' ? 'Extern' : 'Intern'}</Badge>
               </div>
               {isEditing ? (
                 <div className="space-y-4 w-full">
@@ -92,7 +91,7 @@ export const TaskDetailOverlay = ({
                     type="text" 
                     value={editedTask.name}
                     onChange={(e) => setEditedTask({...editedTask, name: e.target.value})}
-                    className="text-3xl font-bold text-slate-900 leading-none bg-slate-50 border-none rounded-xl p-4 w-full focus:ring-2 focus:ring-[#7b68ee]/30 transition-all outline-none"
+                    className="text-2xl text-ink leading-none rounded-control min-h-11 px-3 py-1.5 sm:min-h-9 w-full border border-line-strong bg-panel outline-none focus:border-ink focus:ring-2 focus:ring-ink/15"
                   />
                   <div className="flex flex-wrap items-center gap-3">
                     {(() => {
@@ -116,7 +115,7 @@ export const TaskDetailOverlay = ({
                               }
                             }
                           }}
-                          className="px-3 py-1.5 bg-slate-50 text-slate-900 rounded-lg text-xs font-bold border border-black/5 outline-none"
+                          className="px-3 py-1.5 text-ink rounded-control text-sm border border-line-strong bg-panel outline-none focus:border-ink focus:ring-2 focus:ring-ink/15"
                         >
                           <option value="">Kies uitvoerende...</option>
                           {task.type === 'Intern' ? (
@@ -142,27 +141,27 @@ export const TaskDetailOverlay = ({
                       type="text"
                       value={editedTask.dueDate}
                       onChange={(e) => setEditedTask({...editedTask, dueDate: e.target.value})}
-                      className="px-3 py-1.5 bg-slate-50 text-slate-900 rounded-lg text-xs font-bold border border-black/5 outline-none"
+                      className="px-3 py-1.5 text-ink rounded-control text-sm border border-line-strong bg-panel outline-none focus:border-ink focus:ring-2 focus:ring-ink/15"
                       placeholder="Deadline (bijv. 30 Apr)"
                     />
                   </div>
                 </div>
               ) : (
                 <>
-                  <h2 className="text-3xl font-bold text-slate-900 leading-none">
+                  <h2 className="text-base font-semibold text-ink leading-none">
                     {task.name}
                   </h2>
                   
                   <div className="flex flex-wrap items-center gap-3">
-                    <div className="flex items-center gap-2 px-3 py-1.5 bg-slate-50 text-slate-900 rounded-lg text-xs font-bold border border-black/5">
+                    <div className="flex items-center gap-2 px-3 py-1.5 bg-canvas text-ink rounded-control text-xs font-semibold border border-line">
 
-                      <span>Toegewezen: <span className="text-[#7b68ee]">{task.assignee?.name || 'Onbekend'}</span></span>
+                      <span>Toegewezen: <span className="text-ink">{task.assignee?.name || 'Onbekend'}</span></span>
                     </div>
-                    <div className="h-4 w-px bg-slate-200 mx-2" />
+                    <div className="h-4 w-px bg-selected mx-2" />
                     {entity.type === 'Project' && onNavigateToProject && (
                       <button 
                         onClick={() => { onClose(); onNavigateToProject(entity.id); }}
-                        className="flex items-center gap-2 px-3 py-1.5 bg-[#7b68ee]/5 text-[#7b68ee] rounded-lg text-xs font-bold hover:bg-[#7b68ee]/10 transition-colors"
+                        className="flex items-center gap-2 px-3.5 min-h-11 py-1.5 sm:min-h-9 bg-hover text-ink rounded-control text-sm font-medium hover:bg-selected transition-colors"
                       >
                         <Info size={14} />
                         Project: {entity.name}
@@ -171,7 +170,7 @@ export const TaskDetailOverlay = ({
                     {clientObj && onNavigateToClient && (
                       <button 
                         onClick={() => { onClose(); onNavigateToClient(clientObj.id); }}
-                        className="flex items-center gap-2 px-3 py-1.5 bg-slate-100 text-slate-600 rounded-lg text-xs font-bold hover:bg-slate-200 transition-colors"
+                        className="flex items-center gap-2 px-3.5 min-h-11 py-1.5 sm:min-h-9 bg-hover text-ink-muted rounded-control text-sm font-medium hover:bg-line-strong transition-colors"
                       >
                         <Users size={14} />
                         Klant: {clientObj.name}
@@ -180,14 +179,14 @@ export const TaskDetailOverlay = ({
                     {!clientObj && entity.type === 'Client' && onNavigateToClient && (
                       <button 
                         onClick={() => { onClose(); onNavigateToClient(entity.id); }}
-                        className="flex items-center gap-2 px-3 py-1.5 bg-slate-100 text-slate-600 rounded-lg text-xs font-bold hover:bg-slate-200 transition-colors"
+                        className="flex items-center gap-2 px-3.5 min-h-11 py-1.5 sm:min-h-9 bg-hover text-ink-muted rounded-control text-sm font-medium hover:bg-line-strong transition-colors"
                       >
                         <Users size={14} />
                         Klant: {entity.name}
                       </button>
                     )}
-                    <div className="h-4 w-px bg-slate-200 mx-2" />
-                    <div className="text-xs font-bold text-slate-400">Deadline: {task.dueDate}</div>
+                    <div className="h-4 w-px bg-selected mx-2" />
+                    <div className="text-xs font-semibold text-ink-subtle">Deadline: {formatDate(task.dueDate)}</div>
                   </div>
                 </>
               )}
@@ -198,7 +197,7 @@ export const TaskDetailOverlay = ({
                   onClick={() => setIsEditing(!isEditing)}
                   className={cn(
                     "p-2 rounded-full transition-colors",
-                    isEditing ? "bg-[#7b68ee] text-white" : "hover:bg-slate-50 text-slate-400"
+                    isEditing ? "bg-selected text-ink" : "hover:bg-hover text-ink-subtle"
                   )}
                 >
                   <FileEdit size={24} />
@@ -207,7 +206,7 @@ export const TaskDetailOverlay = ({
               {!isReadOnly && (
                 <button 
                   onClick={handleDelete}
-                  className="p-2 hover:bg-red-50 hover:text-red-500 rounded-full text-slate-400 transition-colors mr-1"
+                  className="p-2 hover:bg-danger-soft hover:text-danger rounded-full text-ink-subtle transition-colors mr-1"
                   title="Taak verwijderen"
                 >
                   <Trash2 size={24} />
@@ -215,7 +214,7 @@ export const TaskDetailOverlay = ({
               )}
               <button 
                 onClick={onClose}
-                className="p-2 hover:bg-slate-50 rounded-full text-slate-400 transition-colors"
+                className="p-2 hover:bg-hover rounded-full text-ink-subtle transition-colors"
                 title="Sluiten"
               >
                 <X size={24} />
@@ -223,19 +222,19 @@ export const TaskDetailOverlay = ({
             </div>
           </header>
 
-          <div className="space-y-10">
+          <div className="space-y-6">
             <section className="space-y-3">
-              <h4 className="text-[10px] font-bold text-[#7b68ee]">Beschrijving</h4>
+              <h4 className="text-xs font-semibold text-ink">Beschrijving</h4>
               {isEditing ? (
                 <textarea 
                   value={editedTask.description || ''}
                   onChange={(e) => setEditedTask({...editedTask, description: e.target.value})}
                   rows={4}
-                  className="w-full bg-slate-50 border-none rounded-xl p-4 text-sm font-medium focus:ring-2 focus:ring-[#7b68ee]/30 transition-all outline-none"
+                  className="w-full rounded-control p-4 text-sm border border-line-strong bg-panel outline-none focus:border-ink focus:ring-2 focus:ring-ink/15"
                   placeholder="Beschrijf de taak..."
                 />
               ) : (
-                <p className="text-slate-600 text-base leading-relaxed">
+                <p className="text-ink-muted text-base leading-relaxed">
                   {task.description || "Geen beschrijving beschikbaar voor deze taak."}
                 </p>
               )}
@@ -243,37 +242,41 @@ export const TaskDetailOverlay = ({
 
             <section className="space-y-3">
               <div className="flex items-center justify-between">
-                <h4 className="text-[10px] font-bold text-[#7b68ee]">Status Beheer</h4>
+                <h4 className="text-xs font-semibold text-ink">Fase</h4>
                 {isReadOnly && (
-                  <span className="text-[10px] font-bold text-amber-600 flex items-center gap-1">
+                  <span className="text-xs font-semibold text-warning flex items-center gap-1">
                     <Info size={10} />
                     Alleen-lezen: Taak toegewezen aan agency
                   </span>
                 )}
               </div>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                {statusOptions.map((status) => (
-                  <button
-                    key={status}
-                    onClick={() => !isReadOnly && onStatusChange(task.id, status)}
-                    disabled={isReadOnly}
-                    className={cn(
-                      "px-4 py-3 rounded-xl border text-xs font-bold transition-all text-center",
-                      task.status === status
-                        ? "bg-[#7b68ee] border-[#7b68ee] text-white shadow-lg shadow-teal-900/20"
-                        : "bg-white border-black/5 text-slate-500 hover:border-[#7b68ee]/30 hover:text-[#7b68ee]",
-                      isReadOnly && task.status !== status && "opacity-50 grayscale cursor-not-allowed"
-                    )}
-                  >
-                    {status}
-                  </button>
-                ))}
+              <div className="grid grid-cols-3 gap-3">
+                {statusOptions.map((status) => {
+                  const phaseLabel =
+                    status === 'Te Doen' ? 'Nog starten' : status === 'In Uitvoering' ? 'Bezig' : 'Afgerond';
+                  return (
+                    <button
+                      key={status}
+                      onClick={() => !isReadOnly && onStatusChange(task.id, status)}
+                      disabled={isReadOnly}
+                      className={cn(
+                        "px-3.5 min-h-11 py-1.5 sm:min-h-9 rounded-control border text-sm font-medium transition-colors text-center",
+                        task.status === status
+                          ? "bg-ink border-ink text-white"
+                          : "bg-white border-line text-ink-muted hover:border-line-strong hover:text-ink",
+                        isReadOnly && task.status !== status && "opacity-50 grayscale cursor-not-allowed"
+                      )}
+                    >
+                      {phaseLabel}
+                    </button>
+                  );
+                })}
               </div>
             </section>
           </div>
         </div>
         
-        <div className="mt-auto bg-slate-50 p-6 flex justify-end gap-3 border-t border-black/5 sticky bottom-0">
+        <div className="mt-auto bg-canvas p-6 flex justify-end gap-3 border-t border-line sticky bottom-0">
           {isEditing ? (
             <>
               <Button variant="secondary" size="md" onClick={() => setIsEditing(false)}>Annuleren</Button>

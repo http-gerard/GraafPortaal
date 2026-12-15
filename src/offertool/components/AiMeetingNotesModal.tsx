@@ -150,79 +150,26 @@ export const AiMeetingNotesModal: React.FC<AiMeetingNotesModalProps> = ({
       }))
     };
 
-    const CLAUDE_API_KEY = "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";
+    const stepTimer1 = setTimeout(() => setCurrentStep(2), 1200);
+    const stepTimer2 = setTimeout(() => setCurrentStep(3), 2400);
     try {
-      const stepTimer1 = setTimeout(() => setCurrentStep(2), 1200);
-      const stepTimer2 = setTimeout(() => setCurrentStep(3), 2400);
-
-      if (!CLAUDE_API_KEY || !CLAUDE_API_KEY.startsWith("sk-ant")) {
-        throw new Error("Geen geldige API key ingevuld, we vallen terug op het dummy systeem.");
-      }
-
-            const systemPrompt = `Je bent een AI assistent voor Studio Graaf. 
-Je krijgt meeting notities en een catalogus van diensten. 
-Jouw taak is om een JSON object terug te geven (ENKEL geldige JSON, geen markdown, geen andere tekst).
-Het JSON formaat MOET exact dit zijn:
-{
-  "projectName": "Naam van project",
-  "projectSummary": "Korte samenvatting van wat we gaan doen (max 2 zinnen)",
-  "aiRationale": "Leg kort uit (in 2-3 zinnen) WAAROM je deze specifieke diensten hebt gekozen op basis van de notities.",
-  "client": {
-    "companyName": "Bedrijfsnaam of onbekend",
-    "contactPerson": "Naam contactpersoon of onbekend",
-    "email": "email of onbekend"
-  },
-  "selectedServiceIds": ["srv-...", "srv-..."] // De ID's van de diensten uit de catalogus die relevant zijn op basis van de notities
-}`;
-
-      const userPrompt = `Catalogus: ${JSON.stringify(catalogContext)}
-
-Meeting Notities: ${notesInput}`;
-
-      const response = await fetch('https://api.anthropic.com/v1/messages', {
+      // De server roept de AI aan: API-sleutels horen nooit in code die naar de browser gaat
+      const response = await fetch('/api/ai/generate-quote', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-api-key': CLAUDE_API_KEY,
-          'anthropic-version': '2023-06-01',
-          'anthropic-dangerous-direct-browser-access': 'true' // Nodig voor client-side calls in de browser
-        },
-        body: JSON.stringify({
-          model: 'claude-sonnet-4-6',
-          max_tokens: 1024,
-          system: systemPrompt,
-          messages: [
-            { role: 'user', content: userPrompt }
-          ]
-        })
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ meetingNotes: notesInput, catalogContext })
       });
+      const data = await response.json();
 
-      clearTimeout(stepTimer1);
-      clearTimeout(stepTimer2);
-
-      const responseText = await response.text();
-      let responseData;
-      try {
-        responseData = JSON.parse(responseText);
-      } catch (e) {
-        throw new Error("Ongeldig antwoord van server: " + responseText.substring(0, 100));
+      if (data.code === 'NO_AI_KEY') {
+        setGeneratedProposal(createHeuristicProposal(notesInput));
+        setCurrentStep(4);
+        setErrorMessage('Er is geen AI-sleutel ingesteld (Instellingen). Dit voorstel is enkel op trefwoorden gebaseerd.');
+        return;
       }
+      if (!response.ok || !data.proposal) throw new Error(data.error || 'Generatie mislukt.');
 
-      if (responseData.error) {
-        console.error("FULL CLAUDE ERROR:", responseData); throw new Error("API ERROR: " + JSON.stringify(responseData.error));
-      }
-
-      // Extract JSON from Claude response
-      const messageContent = responseData.content[0].text;
-
-      // Zoek naar de JSON in het antwoord voor de zekerheid
-      const jsonMatch = messageContent.match(/\{.*\}/s);
-      if (!jsonMatch) {
-        throw new Error("Geen geldige JSON gevonden in Claude antwoord.");
-      }
-
-      const parsedProposal = JSON.parse(jsonMatch[0]);
-
+      const parsedProposal = data.proposal;
       if (parsedProposal.projectName) {
         setGeneratedProposal(parsedProposal);
         setCurrentStep(4);
@@ -231,18 +178,11 @@ Meeting Notities: ${notesInput}`;
       }
     } catch (err: any) {
       console.error('AI Error:', err);
-      if (CLAUDE_API_KEY && CLAUDE_API_KEY.startsWith("sk-ant")) {
-        alert("Claude API Error: " + err.message + "\nCheck de console voor meer details.");
-        setIsGenerating(false);
-        setCurrentStep(1);
-        return;
-      }
-      console.warn('Backend AI call fallback to heuristic generation:', err);
-      // Resilient fallback logic to ensure smooth UX
-      const fallbackProposal = createHeuristicProposal(notesInput);
-      setGeneratedProposal(fallbackProposal);
-      setCurrentStep(4);
+      setErrorMessage(`Het voorstel kon niet gemaakt worden: ${err.message}`);
+      setCurrentStep(1);
     } finally {
+      clearTimeout(stepTimer1);
+      clearTimeout(stepTimer2);
       setIsGenerating(false);
     }
   };
@@ -251,7 +191,7 @@ Meeting Notities: ${notesInput}`;
     if (!generatedProposal) return;
 
     const newQuoteNumber = `SG-2026-${Math.floor(100 + Math.random() * 900)}`;
-    const newId = `quote-sg-ai-${Date.now()}`;
+    const newId = crypto.randomUUID(); // de database aanvaardt enkel UUID's
 
     // Map items from catalog
     const selectedIds = new Set(generatedProposal.selectedServiceIds || []);
@@ -444,23 +384,23 @@ Meeting Notities: ${notesInput}`;
     .reduce((acc, curr) => acc + (Number(curr.price) || 0), 0);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in">
-      <div className="bg-white border border-slate-200 rounded-md w-full max-w-4xl max-h-[92vh] flex flex-col shadow-lg overflow-hidden">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 animate-in fade-in">
+      <div className="bg-white border border-line rounded-md w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden">
 
         {/* Modal Header */}
-        <div className="p-6 border-b border-slate-200 flex items-center justify-between bg-slate-900 text-white">
+        <div className="p-6 border-b border-line flex items-center justify-between bg-panel text-ink">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-lg bg-[#7b68ee] flex items-center justify-center text-white shadow-sm">
+            <div className="w-10 h-10 rounded-control bg-selected flex items-center justify-center text-ink">
               <Sparkles className="w-5 h-5 fill-current" />
             </div>
             <div>
               <div className="flex items-center gap-2">
                 <h2 className="text-base font-semibold">AI Offerte Generator</h2>
-                <span className="text-[10px] font-semibold bg-[#7b68ee] text-white px-2 py-0.5 rounded-full">
+                <span className="text-xs font-semibold bg-selected text-ink-muted px-2 py-0.5 rounded-md">
                   Gemini 3.7 Flash
                 </span>
               </div>
-              <p className="text-xs text-slate-300">
+              <p className="text-xs text-ink-muted">
                 Plak ruwe meeting notities of audio transcripts en laat AI automatisch een complete offerte samenstellen.
               </p>
             </div>
@@ -468,7 +408,7 @@ Meeting Notities: ${notesInput}`;
 
           <button
             onClick={onClose}
-            className="p-2 rounded-md text-slate-400 hover:text-white hover:bg-[#6a5ad6] transition-colors cursor-pointer"
+            className="p-2 rounded-control text-ink-muted hover:text-ink hover:bg-hover transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -479,13 +419,13 @@ Meeting Notities: ${notesInput}`;
 
           {/* Client Selection */}
           <div className="space-y-2">
-            <label className="text-sm font-semibold text-[#1e293b]">
+            <label className="text-sm font-semibold text-ink">
               Koppel aan Teamleader Klant (Optioneel)
             </label>
             <select
               value={selectedClientId}
               onChange={(e) => setSelectedClientId(e.target.value)}
-              className="w-full p-3 rounded-lg border border-slate-200 text-sm focus:border-[#7b68ee] focus:ring-2 focus:ring-[#7b68ee]/20 outline-none transition-all"
+              className="w-full min-h-11 px-3 py-1.5 sm:min-h-9 rounded-control text-sm border border-line-strong bg-panel outline-none focus:border-ink focus:ring-2 focus:ring-ink/15"
             >
               <option value="">-- Geen klant geselecteerd --</option>
               {realCompanies.map(c => (
@@ -497,14 +437,14 @@ Meeting Notities: ${notesInput}`;
           {/* Notes Input Area */}
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <label className="text-xs font-semibold text-[#1e293b] flex items-center gap-1.5">
-                <FileText className="w-4 h-4 text-slate-500" />
+              <label className="text-xs font-semibold text-ink flex items-center gap-1.5">
+                <FileText className="w-4 h-4 text-ink-muted" />
                 <span>Meeting Notities, Gespreksverslag of Klantvraag:</span>
               </label>
               {notesInput && (
                 <button
                   onClick={() => setNotesInput('')}
-                  className="text-[11px] text-slate-500 hover:text-rose-600 font-bold"
+                  className="text-xs text-ink-muted hover:text-danger font-medium"
                 >
                   Wissen
                 </button>
@@ -516,13 +456,13 @@ Meeting Notities: ${notesInput}`;
               onChange={(e) => setNotesInput(e.target.value)}
               rows={6}
               placeholder="Bijvoorbeeld: 'Gesprek met Jan van Jansen Houtbouw. Willen een nieuwe website met 6 pagina's, offerte calculator tool voor tuinhuizen, meertalig NL/FR en maandelijks SEO beheer. Klant email: jan@jansen-hout.be. Budget circa 4.500 euro.'"
-              className="w-full p-4 rounded-lg bg-slate-50 border border-slate-200 text-xs text-[#1e293b] leading-relaxed focus:bg-white focus:outline-none focus:border-slate-900 focus:ring-2 focus:ring-[#7b68ee]/50 placeholder:text-slate-500"
+              className="w-full p-4 rounded-control text-sm text-ink leading-relaxed border border-line-strong bg-panel outline-none focus:border-ink focus:ring-2 focus:ring-ink/15"
             />
           </div>
 
           {/* Error Message */}
           {errorMessage && (
-            <div className="p-3.5 rounded-md bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2">
+            <div className="p-3.5 rounded-md bg-danger-soft border border-danger/25 text-danger text-xs flex items-center gap-2">
               <AlertCircle className="w-4 h-4 shrink-0" />
               <span>{errorMessage}</span>
             </div>
@@ -530,31 +470,31 @@ Meeting Notities: ${notesInput}`;
 
           {/* Progress / Loading Animation */}
           {isGenerating && (
-            <div className="p-6 rounded-lg bg-slate-900 text-white space-y-4 animate-in fade-in">
+            <div className="p-6 rounded-card bg-ink text-white space-y-4 animate-in fade-in">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2.5">
-                  <Bot className="w-5 h-5 text-[#7b68ee] animate-bounce" />
-                  <span className="text-xs font-semibold text-slate-200">
+                  <Bot className="w-5 h-5 text-accent animate-bounce" />
+                  <span className="text-xs font-semibold text-white/80">
                     AI Analyseert Gesprek & Bouwt Offerte...
                   </span>
                 </div>
-                <RefreshCw className="w-4 h-4 text-[#7b68ee] animate-spin" />
+                <RefreshCw className="w-4 h-4 text-accent animate-spin" />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-                <div className={`p-3 rounded-md border transition-all ${currentStep >= 1 ? 'border-[#7b68ee] bg-white/10 text-white' : 'border-white/10 text-slate-400'}`}>
-                  <span className="block font-bold">1. Klant & Scope</span>
-                  <span className="text-[11px] text-slate-300">Entiteiten & doelen detecteren</span>
+                <div className={`p-3 rounded-md border transition-colors ${currentStep >= 1 ? 'border-ink bg-white/10 text-white' : 'border-white/10 text-white/65'}`}>
+                  <span className="block font-semibold">1. Klant & Scope</span>
+                  <span className="text-xs text-white/80">Entiteiten & doelen detecteren</span>
                 </div>
 
-                <div className={`p-3 rounded-md border transition-all ${currentStep >= 2 ? 'border-[#7b68ee] bg-white/10 text-white' : 'border-white/10 text-slate-400'}`}>
-                  <span className="block font-bold">2. Catalogus Koppeling</span>
-                  <span className="text-[11px] text-slate-300">Beste diensten matchen</span>
+                <div className={`p-3 rounded-md border transition-colors ${currentStep >= 2 ? 'border-ink bg-white/10 text-white' : 'border-white/10 text-white/65'}`}>
+                  <span className="block font-semibold">2. Catalogus Koppeling</span>
+                  <span className="text-xs text-white/80">Beste diensten matchen</span>
                 </div>
 
-                <div className={`p-3 rounded-md border transition-all ${currentStep >= 3 ? 'border-[#7b68ee] bg-white/10 text-white' : 'border-white/10 text-slate-400'}`}>
-                  <span className="block font-bold">3. Investering & Tijdlijn</span>
-                  <span className="text-[11px] text-slate-300">Prijzen & fasering genereren</span>
+                <div className={`p-3 rounded-md border transition-colors ${currentStep >= 3 ? 'border-ink bg-white/10 text-white' : 'border-white/10 text-white/65'}`}>
+                  <span className="block font-semibold">3. Investering & Tijdlijn</span>
+                  <span className="text-xs text-white/80">Prijzen & fasering genereren</span>
                 </div>
               </div>
             </div>
@@ -563,50 +503,50 @@ Meeting Notities: ${notesInput}`;
           {/* Generated Result Preview Card */}
           {generatedProposal && !isGenerating && (
             <div className="space-y-4 animate-in fade-in slide-in-from-bottom-2">
-              <div className="flex items-center justify-between pb-1 border-b border-slate-200">
+              <div className="flex items-center justify-between pb-1 border-b border-line">
                 <div className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                  <span className="text-xs font-semibold text-[#1e293b]">
+                  <CheckCircle2 className="w-4 h-4 text-success" />
+                  <span className="text-xs font-semibold text-ink">
                     AI Voorstel Gegenereerd
                   </span>
                 </div>
-                <span className="text-[11px] font-bold text-slate-500">
+                <span className="text-xs font-semibold text-ink-muted">
                   {previewSelectedServices.length} diensten geselecteerd
                 </span>
               </div>
 
-              <div className="p-5 rounded-lg bg-slate-50 border border-slate-200 space-y-4">
+              <div className="p-5 rounded-card bg-canvas border border-line space-y-4">
 
                 {/* Project Header */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-200">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-line">
                   <div>
-                    <span className="text-[10px] font-semibold text-slate-500 block">
+                    <span className="text-xs font-semibold text-ink-muted block">
                       Gegenereerde Projecttitel:
                     </span>
-                    <h3 className="text-sm font-semibold text-[#1e293b]">
+                    <h3 className="text-sm font-semibold text-ink">
                       {generatedProposal.projectName}
                     </h3>
                   </div>
 
-                  <div className="flex items-center gap-2 text-xs font-bold text-[#1e293b] bg-white px-3 py-1.5 rounded-md border border-slate-200">
-                    <Building2 className="w-3.5 h-3.5 text-slate-500" />
+                  <div className="flex items-center gap-2 text-xs font-semibold text-ink bg-white px-3 py-1.5 rounded-md border border-line">
+                    <Building2 className="w-3.5 h-3.5 text-ink-muted" />
                     <span>{generatedProposal.client?.companyName}</span>
-                    <span className="text-slate-500">({generatedProposal.client?.contactPerson})</span>
+                    <span className="text-ink-muted">({generatedProposal.client?.contactPerson})</span>
                   </div>
                 </div>
 
                 {/* Summary & Rationale */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-                  <div className="p-3 bg-white rounded-md border border-slate-200 space-y-1">
-                    <span className="font-bold text-[#1e293b] block">Project Samenvatting:</span>
-                    <p className="text-slate-500 leading-relaxed">
+                  <div className="p-3 bg-white rounded-md border border-line space-y-1">
+                    <span className="font-semibold text-ink block">Project Samenvatting:</span>
+                    <p className="text-ink-muted leading-relaxed">
                       {generatedProposal.projectSummary}
                     </p>
                   </div>
 
-                  <div className="p-3 bg-white rounded-md border border-slate-200 space-y-1">
-                    <span className="font-bold text-[#1e293b] block">AI Rationale:</span>
-                    <p className="text-slate-500 leading-relaxed">
+                  <div className="p-3 bg-white rounded-md border border-line space-y-1">
+                    <span className="font-semibold text-ink block">AI Rationale:</span>
+                    <p className="text-ink-muted leading-relaxed">
                       {generatedProposal.aiRationale}
                     </p>
                   </div>
@@ -614,18 +554,18 @@ Meeting Notities: ${notesInput}`;
 
                 {/* Selected Services Preview List */}
                 <div className="space-y-2">
-                  <span className="text-[11px] font-semibold text-[#1e293b] block">
+                  <span className="text-xs font-semibold text-ink block">
                     Aanbevolen Diensten ({previewSelectedServices.length}):
                   </span>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     {previewSelectedServices.map((srv) => (
-                      <div key={srv.id} className="p-2.5 rounded-md bg-white border border-slate-200 flex items-center justify-between text-xs">
+                      <div key={srv.id} className="p-2.5 rounded-md bg-white border border-line flex items-center justify-between text-xs">
                         <div className="min-w-0 pr-2">
-                          <span className="font-bold text-[#1e293b] block truncate">{srv.name}</span>
-                          <span className="text-[10px] text-slate-500">{srv.code} • {srv.billingType === 'monthly' ? 'Maandelijks' : 'Eenmalig'}</span>
+                          <span className="font-semibold text-ink block truncate">{srv.name}</span>
+                          <span className="text-xs text-ink-muted">{srv.code} • {srv.billingType === 'monthly' ? 'Maandelijks' : 'Eenmalig'}</span>
                         </div>
-                        <span className="font-semibold font-mono text-[#1e293b] shrink-0">
+                        <span className="font-semibold tabular-nums text-ink shrink-0">
                           € {(Number(srv.price) || 0).toLocaleString('nl-NL')} {srv.billingType === 'monthly' ? '/m' : ''}
                         </span>
                       </div>
@@ -634,17 +574,17 @@ Meeting Notities: ${notesInput}`;
                 </div>
 
                 {/* Total Preview */}
-                <div className="pt-3 border-t border-slate-200 flex items-center justify-between">
-                  <div className="text-xs text-slate-500">
+                <div className="pt-3 border-t border-line flex items-center justify-between">
+                  <div className="text-xs text-ink-muted">
                     Geschatte investering:
                   </div>
                   <div className="flex items-center gap-3">
                     <div className="text-right">
-                      <span className="text-base font-semibold text-white font-mono">
+                      <span className="text-base font-semibold text-white tabular-nums">
                         € {(Number(previewOneOffTotal) || 0).toLocaleString('nl-NL')} excl.
                       </span>
                       {previewMonthlyTotal > 0 && (
-                        <span className="block text-[11px] font-bold text-emerald-700">
+                        <span className="block text-xs font-semibold text-success">
                           + € {(Number(previewMonthlyTotal) || 0).toLocaleString('nl-NL')}/mnd
                         </span>
                       )}
@@ -659,16 +599,16 @@ Meeting Notities: ${notesInput}`;
         </div>
 
         {/* Modal Footer */}
-        <div className="p-4 border-t border-slate-200 bg-slate-50 flex flex-col sm:flex-row items-center justify-between gap-3">
-          <div className="text-xs text-slate-500 flex items-center gap-1.5">
-            <Zap className="w-3.5 h-3.5 text-\[#7b68ee\]" />
+        <div className="p-4 border-t border-line bg-canvas flex flex-col sm:flex-row items-center justify-between gap-3">
+          <div className="text-xs text-ink-muted flex items-center gap-1.5">
+            <Zap className="w-3.5 h-3.5 text-ink" />
             <span>Studio Graaf AI koppeling met automatische catalogus-matching</span>
           </div>
 
           <div className="flex items-center gap-2 w-full sm:w-auto">
             <button
               onClick={onClose}
-              className="flex-1 sm:flex-initial px-4 py-2 rounded-md text-xs font-bold text-slate-500 hover:text-slate-900 hover:bg-slate-200 transition-colors cursor-pointer"
+              className="flex-1 sm:flex-initial px-3.5 min-h-11 py-1.5 sm:min-h-9 rounded-control text-sm font-medium text-ink-muted hover:text-ink hover:bg-line-strong transition-colors cursor-pointer"
             >
               Annuleren
             </button>
@@ -677,7 +617,7 @@ Meeting Notities: ${notesInput}`;
               <button
                 onClick={handleGenerate}
                 disabled={isGenerating || !notesInput.trim()}
-                className="flex-1 sm:flex-initial flex items-center justify-center gap-2 px-5 py-2.5 rounded-md text-xs font-semibold bg-[#7b68ee] hover:bg-[#6a5ad6] text-white shadow-xs transition-all active:scale-95 disabled:opacity-50 cursor-pointer"
+                className="flex-1 sm:flex-initial flex items-center justify-center gap-2 px-3.5 min-h-11 py-1.5 sm:min-h-9 rounded-control text-sm font-medium bg-ink hover:bg-ink/85 text-white transition-colors disabled:opacity-50 cursor-pointer"
               >
                 <Sparkles className="w-4 h-4 fill-current" />
                 <span>{isGenerating ? 'AI Analyseert...' : 'Genereer Offertevoorstel'}</span>
@@ -685,7 +625,7 @@ Meeting Notities: ${notesInput}`;
             ) : (
               <button
                 onClick={handleApplyAndCreateQuote}
-                className="flex-1 sm:flex-initial flex items-center justify-center gap-2 px-5 py-2.5 rounded-md text-xs font-semibold bg-[#7b68ee]/10 hover:bg-[#7b68ee]/20 text-[#7b68ee] shadow-md transition-all active:scale-95 cursor-pointer"
+                className="flex-1 sm:flex-initial flex items-center justify-center gap-2 px-3.5 min-h-11 py-1.5 sm:min-h-9 rounded-control text-sm font-medium bg-selected hover:bg-line-strong text-ink transition-colors cursor-pointer"
               >
                 <span>Maak deze Offerte aan</span>
                 <ArrowRight className="w-4 h-4" />

@@ -41,22 +41,22 @@ export const CatalogManager: React.FC<CatalogManagerProps> = ({
   };
 
   return (
-    <div className="max-w-[1400px] mx-auto px-4 py-8 space-y-6">
+    <div className="space-y-6">
       
       {/* Header */}
-      <div className="bg-white p-6 rounded-lg border border-slate-200 shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+      <div className="bg-white p-6 rounded-card border border-line flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <Sparkles className="w-5 h-5 text-[#7b68ee]" />
-            <h3 className="text-base font-semibold text-slate-900">Catalogus & Meerwaarde Beheer</h3>
+            <Sparkles className="w-5 h-5 text-ink" />
+            <h3 className="text-base font-semibold text-ink">Catalogus & Meerwaarde Beheer</h3>
           </div>
-          <p className="text-xs text-slate-500 mt-0.5 font-medium">
+          <p className="text-xs text-ink-muted mt-0.5">
             Beheer de strategische waarde-uitleg, beschrijvingen en standaardprijzen van de Studio Graaf dienstencatalogus.
           </p>
         </div>
 
-        <div className="flex items-center gap-2 text-xs text-slate-500 font-bold">
-          <span className="w-2.5 h-2.5 rounded-full bg-[#7b68ee]" />
+        <div className="flex items-center gap-2 text-xs text-ink-muted font-semibold">
+          <span className="w-2.5 h-2.5 rounded-full bg-ink" />
           <span>{quote.categories.length} Categorieën • {quote.items.length} Diensten</span>
         </div>
       </div>
@@ -67,19 +67,19 @@ export const CatalogManager: React.FC<CatalogManagerProps> = ({
           <button
             key={cat.id}
             onClick={() => setSelectedCatId(cat.id)}
-            className={`flex items-center gap-2 px-4 py-2.5 rounded-md text-xs font-semibold transition-all whitespace-nowrap border cursor-pointer ${
+            className={`flex items-center gap-2 px-3.5 min-h-11 py-1.5 sm:min-h-9 rounded-control text-sm font-medium transition-colors whitespace-nowrap border cursor-pointer ${
               selectedCatId === cat.id
-                ? 'bg-[#7b68ee]/10 text-[#7b68ee] border-[#7b68ee] shadow-xs'
-                : 'bg-white text-slate-500 border-slate-200 hover:text-slate-900 hover:bg-slate-50'
+                ? 'bg-selected text-ink border-ink'
+                : 'bg-white text-ink-muted border-line hover:text-ink hover:bg-hover'
             }`}
           >
             <div 
               className="w-2.5 h-2.5 rounded-full" 
-              style={{ backgroundColor: selectedCatId === cat.id ? '#7b68ee' : (cat.color || '#7b68ee') }} 
+              style={{ backgroundColor: selectedCatId === cat.id ? '#14160f' : (cat.color || '#14160f') }} 
             />
             <span>{cat.name}</span>
-            <span className={`text-[10px] px-1.5 py-0.5 rounded border ${
-              selectedCatId === cat.id ? 'bg-[#7b68ee]/20 text-[#7b68ee] border-[#7b68ee]/30' : 'bg-slate-50 text-slate-500 border-slate-200'
+            <span className={`text-xs px-1.5 py-0.5 rounded-md border ${
+              selectedCatId === cat.id ? 'bg-selected text-ink border-line-strong' : 'bg-canvas text-ink-muted border-line'
             }`}>
               {quote.items.filter(i => i.categoryId === cat.id).length}
             </span>
@@ -92,8 +92,8 @@ export const CatalogManager: React.FC<CatalogManagerProps> = ({
         <div className="space-y-6">
           {/* Explainer / Value Proposition Editor */}
           <div className="space-y-2">
-            <h4 className="text-xs font-semibold text-slate-900 flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5 text-[#7b68ee]" />
+            <h4 className="text-xs font-semibold text-ink flex items-center gap-1.5">
+              <Sparkles className="w-3.5 h-3.5 text-ink" />
               Strategische Meerwaarde Uitleg voor {selectedCategory.name}
             </h4>
             <CategoryValueExplainer
@@ -103,9 +103,9 @@ export const CatalogManager: React.FC<CatalogManagerProps> = ({
           </div>
 
           {/* Services list in this category */}
-          <div className="bg-white border border-slate-200 rounded-lg p-6 space-y-4 shadow-xs">
-            <h4 className="text-sm font-semibold text-slate-900 flex items-center gap-2">
-              <Layers className="w-4 h-4 text-[#7b68ee]" />
+          <div className="bg-white border border-line rounded-card p-6 space-y-4">
+            <h4 className="text-sm font-semibold text-ink flex items-center gap-2">
+              <Layers className="w-4 h-4 text-ink" />
               Standaard Diensten & Modules in deze Categorie ({itemsInCat.length})
             </h4>
 
@@ -113,7 +113,7 @@ export const CatalogManager: React.FC<CatalogManagerProps> = ({
               {itemsInCat.map((item) => (
                 <div
                   key={item.id}
-                  className="bg-slate-50 p-4 rounded-xl border border-slate-200 flex flex-col justify-between space-y-3"
+                  className="bg-canvas p-4 rounded-card border border-line flex flex-col justify-between space-y-3"
                 >
                   <div className="space-y-2">
                     <div className="flex items-start justify-between gap-2">
@@ -121,16 +121,16 @@ export const CatalogManager: React.FC<CatalogManagerProps> = ({
                         type="text"
                         value={item.name}
                         onChange={(e) => handleUpdateItemInCatalog(item.id, { name: e.target.value })}
-                        className="text-sm font-bold text-slate-900 bg-transparent hover:bg-white focus:bg-white border border-transparent hover:border-slate-300 focus:border-[#7b68ee] rounded px-1.5 py-0.5 outline-none flex-1 transition-all"
+                        className="text-sm font-semibold text-ink bg-transparent hover:bg-white focus:bg-white border border-transparent hover:border-line-strong focus:border-ink rounded-control px-1.5 py-0.5 outline-none flex-1 transition-colors"
                         placeholder="Dienstnaam..."
                       />
-                      <div className="flex items-center gap-1 bg-white px-2 py-1 rounded-lg border border-slate-200 shadow-xs shrink-0">
-                        <span className="text-xs text-slate-500 font-bold">€</span>
+                      <div className="flex items-center gap-1 bg-white px-2 py-1 rounded-control border border-line shrink-0">
+                        <span className="text-xs text-ink-muted font-semibold">€</span>
                         <input
                           type="number"
                           value={item.price}
                           onChange={(e) => handleUpdateItemInCatalog(item.id, { price: parseFloat(e.target.value) || 0 })}
-                          className="w-16 text-right text-xs font-mono font-bold text-slate-900 bg-transparent outline-none"
+                          className="w-16 text-right text-sm tabular-nums font-semibold text-ink bg-transparent outline-none"
                         />
                       </div>
                     </div>
@@ -140,12 +140,12 @@ export const CatalogManager: React.FC<CatalogManagerProps> = ({
                       value={item.shortDescription || ''}
                       onChange={(e) => handleUpdateItemInCatalog(item.id, { shortDescription: e.target.value })}
                       placeholder="Beschrijving van de dienst of module..."
-                      className="w-full text-xs text-slate-600 focus:text-slate-900 bg-transparent hover:bg-white focus:bg-white border border-transparent hover:border-slate-300 focus:border-[#7b68ee] rounded p-1.5 outline-none transition-all resize-none leading-relaxed"
+                      className="w-full text-sm text-ink-muted focus:text-ink bg-transparent hover:bg-white focus:bg-white border border-transparent hover:border-line-strong focus:border-ink rounded-control p-1.5 outline-none transition-colors resize-none leading-relaxed"
                     />
                   </div>
 
-                  <div className="pt-2.5 border-t border-slate-200 flex items-center justify-between text-xs text-slate-500">
-                    <span className="font-mono font-bold text-slate-700">{item.code || 'CODE'}</span>
+                  <div className="pt-2.5 border-t border-line flex items-center justify-between text-xs text-ink-muted">
+                    <span className="tabular-nums font-semibold text-ink-muted">{item.code || 'CODE'}</span>
                     <span className="font-semibold">{item.billingType === 'monthly' ? 'Maandelijks (SLA)' : 'Eenmalig'}</span>
                   </div>
                 </div>

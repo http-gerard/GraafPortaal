@@ -158,6 +158,11 @@ export interface QuoteData {
   digitalSignature?: DigitalSignature;
   invoices?: QuoteInvoice[];
   analytics?: QuoteAnalytics;
+  clientLogo?: string;
+  minMonths?: number;
+  externalPartner?: boolean;
+  intakeNotes?: string;
+  presentationSlides?: any[];
 }
 
 export interface TeamleaderCompany {

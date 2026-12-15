@@ -124,10 +124,10 @@ export const BuilderView: React.FC<BuilderViewProps> = ({
   const totalInclVat = finalOneOff + vatAmount;
 
   return (
-    <div className="max-w-[1500px] mx-auto px-4 py-5 space-y-5">
+    <div className="space-y-6">
       
       {/* Slim, Clean Project Info Banner */}
-      <div className="bg-white border border-slate-200 rounded-lg p-4 sm:p-5 shadow-xs">
+      <div className="bg-white border border-line rounded-card p-4 sm:p-5">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           
           {/* Left: Project title & Client */}
@@ -137,66 +137,36 @@ export const BuilderView: React.FC<BuilderViewProps> = ({
                 type="text"
                 value={quote.projectName}
                 onChange={(e) => onUpdateQuote({ ...quote, projectName: e.target.value })}
-                className="text-lg sm:text-xl font-semibold text-[#1e293b] bg-transparent border-b border-transparent hover:border-slate-300 focus:border-[#7b68ee] focus:ring-1 focus:ring-[#7b68ee]/30 focus:bg-slate-50 px-1 py-0.5 rounded transition-all w-full max-w-xl focus:outline-none"
+                className="text-base font-semibold text-ink bg-transparent border-b border-transparent hover:border-line-strong focus:border-ink focus:ring-1 focus:ring-ink/15 focus:bg-canvas px-1 py-0.5 rounded-control transition-colors w-full max-w-xl focus:outline-none"
                 placeholder="Projectnaam..."
               />
             </div>
 
-            <div className="flex items-center gap-3 text-xs text-slate-500 flex-wrap">
+            <div className="flex items-center gap-3 text-xs text-ink-muted flex-wrap">
               <div className="flex items-center gap-1.5">
-                <Building2 className="w-3.5 h-3.5 text-white" />
-                <span>Klant: <strong className="text-[#1e293b] font-semibold">{quote.client.companyName}</strong> ({quote.client.contactPerson})</span>
+                <Building2 className="w-3.5 h-3.5 text-ink" />
+                <span>Klant: <strong className="text-ink font-semibold">{quote.client.companyName}</strong>{quote.client.contactPerson ? ` (${quote.client.contactPerson})` : ''}</span>
                 <button
                   onClick={onOpenTeamleader}
-                  className="ml-1 text-[11px] text-white hover:underline font-semibold bg-[#7b68ee]/40 px-1.5 py-0.2 rounded cursor-pointer"
+                  className="ml-1 text-xs text-ink hover:bg-line-strong font-medium bg-selected px-2 py-0.5 rounded-control cursor-pointer transition-colors"
                 >
                   Wijzigen
                 </button>
               </div>
 
-              <span className="text-[#E8E9EB]">•</span>
+              <span className="text-ink-subtle">•</span>
 
               <div className="flex items-center gap-1">
-                <Calendar className="w-3.5 h-3.5 text-slate-500" />
+                <Calendar className="w-3.5 h-3.5 text-ink-muted" />
                 <span>Geldig t/m:</span>
                 <input
                   type="date"
                   value={quote.validUntil}
                   onChange={(e) => onUpdateQuote({ ...quote, validUntil: e.target.value })}
-                  className="bg-slate-50 border border-slate-200 rounded px-1.5 py-0.5 text-xs text-[#1e293b] font-medium"
+                  className="rounded-control px-1.5 py-0.5 text-sm text-ink border border-line-strong bg-panel outline-none focus:border-ink focus:ring-2 focus:ring-ink/15"
                 />
               </div>
             </div>
-          </div>
-
-          {/* Right: Quick Action Buttons */}
-          <div className="flex items-center gap-2 flex-wrap shrink-0">
-            {onOpenSignatureModal && (
-              <button
-                onClick={onOpenSignatureModal}
-                className={`flex items-center gap-1.5 px-3 py-2 rounded-md text-xs font-semibold transition-all cursor-pointer ${
-                  quote.digitalSignature
-                    ? 'bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100'
-                    : 'bg-[#7b68ee] hover:bg-[#6a5ad6] text-white shadow-xs'
-                }`}
-                title="Laat klant digitaal ondertekenen"
-              >
-                <PenTool className="w-3.5 h-3.5" />
-                <span>{quote.digitalSignature ? 'Ondertekend' : 'Ondertekenen'}</span>
-              </button>
-            )}
-
-            {onOpenInvoiceModal && (
-              <button
-                onClick={onOpenInvoiceModal}
-                className="flex items-center gap-1.5 px-3 py-2 rounded-md text-xs font-bold bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 transition-all cursor-pointer"
-                title="Zet om in voorschotfactuur via Teamleader of Billit"
-              >
-                <Receipt className="w-3.5 h-3.5 text-emerald-600" />
-                <span>Factuur</span>
-              </button>
-            )}
-
           </div>
         </div>
       </div>
@@ -207,7 +177,7 @@ export const BuilderView: React.FC<BuilderViewProps> = ({
         {/* Left Column: Clean Service Lists (8 of 12 cols on desktop) */}
         <div className="lg:col-span-8 space-y-4">
           <div className="flex items-center justify-between px-1">
-            <span className="text-xs font-bold text-slate-500">Diensten & Modules ({quote.categories.length} categorieën)</span>
+            <span className="text-xs font-semibold text-ink-muted">Diensten & Modules ({quote.categories.length} categorieën)</span>
             <button
               onClick={() => {
                 const allExpanded = quote.categories.every(c => expandedCategories[c.id]);
@@ -217,7 +187,7 @@ export const BuilderView: React.FC<BuilderViewProps> = ({
                 });
                 setExpandedCategories(nextState);
               }}
-              className="text-[11px] font-bold text-white hover:underline cursor-pointer"
+              className="text-xs font-medium text-ink hover:underline cursor-pointer"
             >
               {quote.categories.every(c => expandedCategories[c.id]) ? 'Alles inklappen' : 'Alles uitklappen'}
             </button>
@@ -244,30 +214,30 @@ export const BuilderView: React.FC<BuilderViewProps> = ({
             return (
               <div
                 key={category.id}
-                className="bg-white border border-slate-200 rounded-lg overflow-hidden shadow-xs"
+                className="bg-white border border-line rounded-control overflow-hidden"
               >
                 {/* Clean Category Header */}
                 <div 
                   onClick={() => toggleCategory(category.id)}
-                  className="p-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-3 cursor-pointer hover:bg-slate-100 transition-colors select-none"
+                  className="p-3.5 bg-canvas border-b border-line flex items-center justify-between gap-3 cursor-pointer hover:bg-selected transition-colors select-none"
                 >
                   
                   {/* Left: Title & Selected count */}
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <span className="p-1 rounded-lg text-slate-500">
+                    <span className="p-1 rounded-control text-ink-muted">
                       {isExpanded ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
                     </span>
 
                     <div
                       className="w-2.5 h-2.5 rounded-full shrink-0"
-                      style={{ backgroundColor: category.color || '#7b68ee' }}
+                      style={{ backgroundColor: category.color || '#14160f' }}
                     />
 
-                    <h4 className="text-sm font-semibold text-[#1e293b] truncate">
+                    <h4 className="text-sm font-semibold text-ink truncate">
                       {category.name}
                     </h4>
 
-                    <span className="text-[11px] font-bold text-slate-500 px-2 py-0.5 rounded-md bg-white border border-slate-200">
+                    <span className="text-xs font-semibold text-ink-muted px-2 py-0.5 rounded-md bg-white border border-line">
                       {selectedCatItems.length}/{categoryItems.length}
                     </span>
                   </div>
@@ -275,18 +245,18 @@ export const BuilderView: React.FC<BuilderViewProps> = ({
                   {/* Right: Subtotal & Actions */}
                   <div className="flex items-center gap-2 shrink-0" onClick={(e) => e.stopPropagation()}>
                     {/* Category Total */}
-                    <span className="text-xs font-mono font-semibold text-[#1e293b]">
+                    <span className="text-xs tabular-nums font-semibold text-ink">
                       € {(Number(catTotalOneOff) || 0).toLocaleString('nl-NL')}
-                      {catTotalMonthly > 0 && <span className="text-white font-bold bg-[#7b68ee]/30 px-1 py-0.2 rounded text-[11px]"> + €{(Number(catTotalMonthly) || 0).toLocaleString('nl-NL')}/m</span>}
+                      {catTotalMonthly > 0 && <span className="text-ink font-semibold bg-selected px-1.5 py-0.5 rounded-md text-xs ml-1">+ €{(Number(catTotalMonthly) || 0).toLocaleString('nl-NL')}/m</span>}
                     </span>
 
                     {/* Explainer Toggle */}
                     <button
                       onClick={() => setExplainerOpenCategoryId(isExplainerOpen ? null : category.id)}
-                      className={`p-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                      className={`p-1.5 rounded-control text-xs font-medium transition-colors cursor-pointer ${
                         isExplainerOpen
-                          ? 'bg-[#7b68ee] text-white'
-                          : 'text-slate-500 hover:text-slate-900 hover:bg-slate-100'
+                          ? 'bg-selected text-ink'
+                          : 'text-ink-muted hover:text-ink hover:bg-selected'
                       }`}
                       title="Meerwaarde uitleg voor deze categorie"
                     >
@@ -296,7 +266,7 @@ export const BuilderView: React.FC<BuilderViewProps> = ({
                     {/* Add Item */}
                     <button
                       onClick={() => setIsAddingServiceToCat(category.id)}
-                      className="p-1.5 rounded-lg text-xs font-bold text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
+                      className="p-1.5 rounded-control text-xs font-medium text-ink-muted hover:text-ink hover:bg-selected transition-colors cursor-pointer"
                       title="Dienst toevoegen aan categorie"
                     >
                       <Plus className="w-3.5 h-3.5" />
@@ -307,7 +277,7 @@ export const BuilderView: React.FC<BuilderViewProps> = ({
 
                 {/* Explainer Panel if opened */}
                 {isExplainerOpen && (
-                  <div className="p-4 bg-slate-50 border-b border-slate-200">
+                  <div className="p-4 bg-canvas border-b border-line">
                     <CategoryValueExplainer
                       category={category}
                       onUpdateCategory={handleUpdateCategoryValueProp}
@@ -317,7 +287,7 @@ export const BuilderView: React.FC<BuilderViewProps> = ({
 
                 {/* Clean, Scannable Services List */}
                 {isExpanded && (
-                  <div className="divide-y divide-[#E8E9EB]">
+                  <div className="divide-y divide-line">
                     {categoryItems.map((item) => {
                       const itemPrice = Number(item.price) || 0;
                       const itemQty = Number(item.quantity) || 1;
@@ -328,18 +298,18 @@ export const BuilderView: React.FC<BuilderViewProps> = ({
                           key={item.id}
                           className={`px-4 py-3 flex items-center justify-between gap-4 transition-colors group ${
                             item.selected
-                              ? 'bg-white hover:bg-slate-50/60'
-                              : 'bg-slate-50/40 hover:bg-slate-50 opacity-60'
+                              ? 'bg-white hover:bg-hover'
+                              : 'bg-canvas hover:bg-hover opacity-60'
                           }`}
                         >
                           {/* Left: Checkbox + Title & Description */}
                           <div className="flex items-center gap-3 min-w-0 flex-1">
                             <button
                               onClick={() => handleToggleItem(item.id)}
-                              className={`w-5 h-5 rounded-md border flex items-center justify-center shrink-0 transition-all cursor-pointer ${
+                              className={`w-5 h-5 rounded-control border flex items-center justify-center shrink-0 transition-colors cursor-pointer ${
                                 item.selected
-                                  ? 'bg-[#7b68ee] border-[#7b68ee] text-white shadow-xs'
-                                  : 'border-slate-300 hover:border-slate-900 bg-white'
+                                  ? 'bg-ink border-ink text-white'
+                                  : 'border-line-strong hover:border-ink bg-white'
                               }`}
                             >
                               {item.selected && <Check className="w-3.5 h-3.5 stroke-[3]" />}
@@ -353,8 +323,8 @@ export const BuilderView: React.FC<BuilderViewProps> = ({
                                   onChange={(e) => handleUpdateItem(item.id, { name: e.target.value })}
                                   placeholder="Dienstnaam..."
                                   title="Klik om dienstnaam aan te passen"
-                                  className={`text-xs font-semibold bg-transparent hover:bg-slate-100 focus:bg-white border border-transparent hover:border-slate-200 focus:border-[#7b68ee] focus:ring-1 focus:ring-[#7b68ee]/30 rounded px-1.5 py-0.5 transition-all outline-none flex-1 min-w-0 ${
-                                    item.selected ? 'text-[#1e293b]' : 'text-slate-500'
+                                  className={`text-sm font-semibold bg-transparent hover:bg-selected focus:bg-white border border-transparent hover:border-line focus:border-ink focus:ring-1 focus:ring-ink/15 rounded-control px-1.5 py-0.5 transition-colors outline-none flex-1 min-w-0 ${
+                                    item.selected ? 'text-ink' : 'text-ink-muted'
                                   }`}
                                 />
                                 {(item.billingType === 'monthly' || item.billingType === 'yearly') && (
@@ -367,14 +337,14 @@ export const BuilderView: React.FC<BuilderViewProps> = ({
                                       if (newBillingType === 'monthly' && (newUnit === 'jr' || newUnit === 'jaar')) newUnit = 'mnd';
                                       handleUpdateItem(item.id, { billingType: newBillingType, unit: newUnit });
                                     }}
-                                    className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 shrink-0 focus:outline-none focus:ring-1 focus:ring-amber-500 cursor-pointer appearance-none"
+                                    className="text-xs px-1.5 py-0.5 rounded-control hover:bg-warning-soft text-warning shrink-0 cursor-pointer appearance-none border border-line-strong bg-panel outline-none focus:border-ink focus:ring-2 focus:ring-ink/15"
                                   >
                                     <option value="monthly">Maandelijks</option>
                                     <option value="yearly">Jaarlijks</option>
                                   </select>
                                 )}
                                 {item.isCustom && (
-                                  <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-blue-50 text-blue-800 border border-blue-200 shrink-0">
+                                  <span className="text-xs font-semibold px-1.5 py-0.2 rounded-md bg-info-soft text-info border border-info/25 shrink-0">
                                     Maatwerk
                                   </span>
                                 )}
@@ -391,7 +361,7 @@ export const BuilderView: React.FC<BuilderViewProps> = ({
                                     e.target.style.height = 'auto';
                                     e.target.style.height = e.target.scrollHeight + 'px';
                                   }}
-                                  className="w-full text-[11px] text-slate-600 focus:text-slate-900 bg-transparent hover:bg-slate-100 focus:bg-white border border-transparent hover:border-slate-200 focus:border-[#7b68ee] focus:ring-1 focus:ring-[#7b68ee]/30 rounded px-1.5 py-0.5 transition-all outline-none resize-none leading-relaxed"
+                                  className="w-full text-xs text-ink-muted focus:text-ink bg-transparent hover:bg-selected focus:bg-white border border-transparent hover:border-line focus:border-ink focus:ring-1 focus:ring-ink/15 rounded-control px-1.5 py-0.5 transition-colors outline-none resize-none leading-relaxed"
                                 />
                               </div>
 
@@ -399,7 +369,7 @@ export const BuilderView: React.FC<BuilderViewProps> = ({
                               <div className="pt-1 space-y-1">
                                 {(item.detailedScope || []).map((scopePoint, scopeIdx) => (
                                   <div key={scopeIdx} className="flex items-center gap-1.5 group/scope">
-                                    <span className="text-[11px] text-emerald-600 font-bold shrink-0">✓</span>
+                                    <span className="text-xs text-success font-semibold shrink-0">✓</span>
                                     <input
                                       type="text"
                                       value={scopePoint}
@@ -410,7 +380,7 @@ export const BuilderView: React.FC<BuilderViewProps> = ({
                                         newScope[scopeIdx] = e.target.value;
                                         handleUpdateItem(item.id, { detailedScope: newScope });
                                       }}
-                                      className="w-full text-[10.5px] text-slate-600 focus:text-slate-900 bg-transparent hover:bg-slate-100/70 focus:bg-white border border-transparent hover:border-slate-200 focus:border-[#7b68ee] focus:ring-1 focus:ring-[#7b68ee]/30 rounded px-1.5 py-0.5 outline-none transition-all"
+                                      className="w-full text-xs text-ink-muted focus:text-ink bg-transparent hover:bg-selected focus:bg-white border border-transparent hover:border-line focus:border-ink focus:ring-1 focus:ring-ink/15 rounded-control px-1.5 py-0.5 outline-none transition-colors"
                                     />
                                     <button
                                       type="button"
@@ -418,7 +388,7 @@ export const BuilderView: React.FC<BuilderViewProps> = ({
                                         const newScope = (item.detailedScope || []).filter((_, idx) => idx !== scopeIdx);
                                         handleUpdateItem(item.id, { detailedScope: newScope });
                                       }}
-                                      className="text-slate-300 hover:text-red-500 p-0.5 rounded opacity-0 group-hover/scope:opacity-100 transition-opacity shrink-0 cursor-pointer"
+                                      className="text-ink-subtle hover:text-danger p-0.5 rounded-control opacity-0 group-hover/scope:opacity-100 transition-opacity shrink-0 cursor-pointer"
                                       title="Verwijder dit punt"
                                     >
                                       <X className="w-3 h-3" />
@@ -432,7 +402,7 @@ export const BuilderView: React.FC<BuilderViewProps> = ({
                                     const currentScope = item.detailedScope || [];
                                     handleUpdateItem(item.id, { detailedScope: [...currentScope, ''] });
                                   }}
-                                  className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#7b68ee] hover:text-[#6a5ad6] hover:underline pt-0.5 cursor-pointer opacity-80 hover:opacity-100"
+                                  className="inline-flex items-center gap-1 text-xs font-medium text-ink hover:text-ink hover:underline pt-0.5 cursor-pointer opacity-80 hover:opacity-100"
                                 >
                                   <Plus className="w-3 h-3" />
                                   <span>Scope-punt toevoegen (✓)</span>
@@ -444,34 +414,34 @@ export const BuilderView: React.FC<BuilderViewProps> = ({
                           {/* Right: Quantity, Price & Total */}
                           <div className="flex items-center gap-2.5 shrink-0">
                             {/* Quantity Input */}
-                            <div className="flex items-center bg-slate-50 rounded-lg border border-slate-200 px-1.5 py-0.5">
+                            <div className="flex items-center bg-canvas rounded-control border border-line px-1.5 py-0.5">
                               <input
                                 type="number"
                                 min={1}
                                 max={99}
                                 value={item.quantity}
                                 onChange={(e) => handleUpdateItem(item.id, { quantity: Math.max(1, parseInt(e.target.value) || 1) })}
-                                className="w-9 text-center bg-white border border-slate-300 rounded text-xs font-bold text-[#1e293b] focus:outline-none focus:border-[#7b68ee]"
+                                className="w-9 text-center rounded-control text-sm text-ink border border-line-strong bg-panel outline-none focus:border-ink focus:ring-2 focus:ring-ink/15"
                               />
-                              <span className="text-[10px] text-slate-500 ml-1 font-medium">{item.billingType === 'yearly' && (item.unit === 'mnd' || item.unit === 'maand') ? 'jr' : item.billingType === 'monthly' && (item.unit === 'jr' || item.unit === 'jaar') ? 'mnd' : item.unit}</span>
+                              <span className="text-xs text-ink-muted ml-1 font-medium">{item.billingType === 'yearly' && (item.unit === 'mnd' || item.unit === 'maand') ? 'jr' : item.billingType === 'monthly' && (item.unit === 'jr' || item.unit === 'jaar') ? 'mnd' : item.unit}</span>
                             </div>
 
                             {/* Unit Price */}
                             <div className="flex items-center gap-1 text-xs">
-                              <span className="text-slate-500 text-xs">€</span>
+                              <span className="text-ink-muted text-xs">€</span>
                               <input
                                 type="number"
                                 min={0}
                                 step={50}
                                 value={item.price}
                                 onChange={(e) => handleUpdateItem(item.id, { price: parseFloat(e.target.value) || 0 })}
-                                className="w-18 text-right bg-white border border-slate-300 rounded-lg py-1 px-1.5 text-xs font-bold text-[#1e293b] focus:outline-none focus:border-[#7b68ee]"
+                                className="w-18 text-right rounded-control py-1 px-1.5 text-sm text-ink border border-line-strong bg-panel outline-none focus:border-ink focus:ring-2 focus:ring-ink/15"
                               />
                             </div>
 
                             {/* Line Total */}
-                            <div className="w-20 text-right font-mono">
-                              <span className="text-xs font-semibold text-[#1e293b]">
+                            <div className="w-20 text-right tabular-nums">
+                              <span className="text-xs font-semibold text-ink">
                                 € {(Number(lineTotal) || 0).toLocaleString('nl-NL')}
                               </span>
                             </div>
@@ -479,7 +449,7 @@ export const BuilderView: React.FC<BuilderViewProps> = ({
                             {/* Delete button on hover */}
                             <button
                               onClick={() => handleDeleteItem(item.id)}
-                              className="p-1 rounded text-slate-500 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
+                              className="p-1 rounded-control text-ink-muted hover:text-danger opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
                               title="Verwijder dienst"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
@@ -494,14 +464,14 @@ export const BuilderView: React.FC<BuilderViewProps> = ({
 
                 {/* Add Custom Service Form */}
                 {isAddingServiceToCat === category.id && (
-                  <div className="p-4 bg-slate-50 border-t border-slate-200 space-y-3 animate-in fade-in">
+                  <div className="p-4 bg-canvas border-t border-line space-y-3 animate-in fade-in">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-semibold text-slate-900">
+                      <span className="text-xs font-semibold text-ink">
                         Dienst toevoegen aan {category.name}
                       </span>
                       <button
                         onClick={() => setIsAddingServiceToCat(null)}
-                        className="text-xs text-slate-500 hover:text-[#1e293b] cursor-pointer"
+                        className="text-xs text-ink-muted hover:text-ink cursor-pointer"
                       >
                         Sluiten
                       </button>
@@ -513,26 +483,26 @@ export const BuilderView: React.FC<BuilderViewProps> = ({
                         placeholder="Dienstnaam..."
                         value={newServiceName}
                         onChange={(e) => setNewServiceName(e.target.value)}
-                        className="sm:col-span-4 bg-white border border-slate-300 rounded-md px-3 py-1.5 text-xs text-[#1e293b] focus:outline-none focus:border-[#7b68ee]"
+                        className="sm:col-span-4 rounded-control px-3 py-1.5 text-sm text-ink border border-line-strong bg-panel outline-none focus:border-ink focus:ring-2 focus:ring-ink/15"
                       />
                       <input
                         type="text"
                         placeholder="Beschrijving van de dienst..."
                         value={newServiceDesc}
                         onChange={(e) => setNewServiceDesc(e.target.value)}
-                        className="sm:col-span-4 bg-white border border-slate-300 rounded-md px-3 py-1.5 text-xs text-[#1e293b] focus:outline-none focus:border-[#7b68ee]"
+                        className="sm:col-span-4 rounded-control px-3 py-1.5 text-sm text-ink border border-line-strong bg-panel outline-none focus:border-ink focus:ring-2 focus:ring-ink/15"
                       />
                       <input
                         type="number"
                         placeholder="Prijs €"
                         value={newServicePrice}
                         onChange={(e) => setNewServicePrice(parseFloat(e.target.value) || 0)}
-                        className="sm:col-span-2 bg-white border border-slate-300 rounded-md px-2 py-1.5 text-xs text-[#1e293b] focus:outline-none focus:border-[#7b68ee]"
+                        className="sm:col-span-2 rounded-control px-2 py-1.5 text-sm text-ink border border-line-strong bg-panel outline-none focus:border-ink focus:ring-2 focus:ring-ink/15"
                       />
                       <select
                         value={newServiceBilling}
                         onChange={(e) => setNewServiceBilling(e.target.value as BillingType)}
-                        className="sm:col-span-2 bg-white border border-slate-300 rounded-md px-2 py-1.5 text-xs text-[#1e293b] focus:outline-none focus:border-[#7b68ee]"
+                        className="sm:col-span-2 rounded-control px-2 py-1.5 text-sm text-ink border border-line-strong bg-panel outline-none focus:border-ink focus:ring-2 focus:ring-ink/15"
                       >
                         <option value="one_off">Eenmalig</option>
                         <option value="monthly">Maandelijks</option>
@@ -540,7 +510,7 @@ export const BuilderView: React.FC<BuilderViewProps> = ({
                       <div className="sm:col-span-12 flex justify-end">
                         <button
                           onClick={() => handleAddCustomService(category.id)}
-                          className="px-4 py-1.5 bg-[#7b68ee] hover:bg-[#6a5ad6] text-white font-semibold text-xs rounded-md cursor-pointer"
+                          className="px-3.5 min-h-11 py-1.5 sm:min-h-9 bg-ink hover:bg-ink/85 text-white font-medium text-sm rounded-control cursor-pointer"
                         >
                           Dienst Toevoegen
                         </button>
@@ -557,30 +527,30 @@ export const BuilderView: React.FC<BuilderViewProps> = ({
         {/* Right Column: Sticky Investeringssamenvatting (4 of 12 cols on desktop) */}
         <div className="lg:col-span-4 sticky top-20 space-y-4">
           
-          <div className="bg-white border border-slate-200 rounded-lg p-5 shadow-xs space-y-4">
+          <div className="bg-white border border-line rounded-card p-5 space-y-4">
             
-            <div className="flex items-center justify-between pb-3 border-b border-slate-200">
+            <div className="flex items-center justify-between pb-3 border-b border-line">
               <h4 className="text-xs font-semibold text-white">
                 Investeringsberekening
               </h4>
-              <span className="text-[11px] text-slate-500 font-bold">
+              <span className="text-xs text-ink-muted font-semibold">
                 {selectedItems.length} diensten geselecteerd
               </span>
             </div>
 
             {/* Financial Rows */}
             <div className="space-y-2.5 text-xs">
-              <div className="flex items-center justify-between text-slate-500">
+              <div className="flex items-center justify-between text-ink-muted">
                 <span>Subtotaal Eenmalig:</span>
-                <span className="font-mono font-semibold text-[#1e293b]">
+                <span className="tabular-nums font-semibold text-ink">
                   € {(Number(oneOffSubtotal) || 0).toLocaleString('nl-NL', { minimumFractionDigits: 2 })}
                 </span>
               </div>
 
               {/* Discount Input */}
-              <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-200">
-                <span className="text-slate-500 font-semibold flex items-center gap-1">
-                  <Percent className="w-3 h-3 text-amber-600" /> Korting:
+              <div className="flex items-center justify-between gap-2 pt-2 border-t border-line">
+                <span className="text-ink-muted font-semibold flex items-center gap-1">
+                  <Percent className="w-3 h-3 text-warning" /> Korting:
                 </span>
                 <div className="flex items-center gap-1">
                   <input
@@ -589,26 +559,26 @@ export const BuilderView: React.FC<BuilderViewProps> = ({
                     max={100}
                     value={quote.overallDiscountValue || 0}
                     onChange={(e) => onUpdateQuote({ ...quote, overallDiscountValue: parseFloat(e.target.value) || 0 })}
-                    className="w-14 bg-slate-50 border border-slate-300 rounded-lg px-2 py-0.5 text-right text-xs font-semibold text-[#1e293b] focus:outline-none focus:border-[#7b68ee]"
+                    className="w-14 rounded-control px-2 py-0.5 text-right text-sm text-ink border border-line-strong bg-panel outline-none focus:border-ink focus:ring-2 focus:ring-ink/15"
                   />
-                  <span className="text-slate-500 text-xs font-bold">%</span>
+                  <span className="text-ink-muted text-xs font-semibold">%</span>
                 </div>
               </div>
 
               {(quote.overallDiscountValue || 0) > 0 && (
-                <div className="flex items-center justify-between text-red-600 text-xs font-bold">
+                <div className="flex items-center justify-between text-danger text-xs font-semibold">
                   <span>Kortingsbedrag:</span>
-                  <span className="font-mono">- € {(Number(discountAmount) || 0).toLocaleString('nl-NL', { minimumFractionDigits: 2 })}</span>
+                  <span className="tabular-nums">- € {(Number(discountAmount) || 0).toLocaleString('nl-NL', { minimumFractionDigits: 2 })}</span>
                 </div>
               )}
 
               {/* VAT Rate */}
-              <div className="flex items-center justify-between text-slate-500 pt-1">
+              <div className="flex items-center justify-between text-ink-muted pt-1">
                 <span className="font-semibold">BTW Tarief:</span>
                 <select
                   value={quote.vatRate || 21}
                   onChange={(e) => onUpdateQuote({ ...quote, vatRate: parseInt(e.target.value) || 21 })}
-                  className="bg-slate-50 border border-slate-300 rounded-lg px-2 py-0.5 text-xs text-[#1e293b] font-bold"
+                  className="rounded-control px-2 py-0.5 text-sm text-ink border border-line-strong bg-panel outline-none focus:border-ink focus:ring-2 focus:ring-ink/15"
                 >
                   <option value={21}>21% BTW</option>
                   <option value={6}>6% BTW</option>
@@ -616,25 +586,25 @@ export const BuilderView: React.FC<BuilderViewProps> = ({
                 </select>
               </div>
 
-              <div className="flex items-center justify-between text-slate-500">
+              <div className="flex items-center justify-between text-ink-muted">
                 <span>BTW Bedrag ({quote.vatRate || 21}%):</span>
-                <span className="font-mono font-bold text-[#1e293b]">
+                <span className="tabular-nums font-semibold text-ink">
                   € {(Number(vatAmount) || 0).toLocaleString('nl-NL', { minimumFractionDigits: 2 })}
                 </span>
               </div>
             </div>
 
             {/* Total Highlight Box */}
-            <div className="p-4 rounded-md bg-slate-900 text-white space-y-1 shadow-xs">
+            <div className="p-4 rounded-md bg-ink text-white space-y-1">
               <div className="flex items-baseline justify-between">
-                <span className="text-[10px] font-semibold text-[#7b68ee]">
+                <span className="text-xs font-semibold text-accent">
                   Totaal Eenmalig (incl. BTW)
                 </span>
-                <span className="text-xl font-semibold text-[#7b68ee] font-mono">
+                <span className="text-base font-semibold text-accent tabular-nums">
                   € {(Number(totalInclVat) || 0).toLocaleString('nl-NL', { minimumFractionDigits: 2 })}
                 </span>
               </div>
-              <div className="text-right text-[11px] text-gray-400">
+              <div className="text-right text-xs text-white/65">
                 (€ {(Number(finalOneOff) || 0).toLocaleString('nl-NL', { minimumFractionDigits: 2 })} excl. BTW)
               </div>
             </div>
@@ -643,42 +613,42 @@ export const BuilderView: React.FC<BuilderViewProps> = ({
             
             {/* Yearly Retainer */}
             {yearlySubtotal > 0 && (
-              <div className="p-3 rounded-md bg-slate-50 border border-slate-200 flex items-center justify-between text-xs">
+              <div className="p-3 rounded-md bg-canvas border border-line flex items-center justify-between text-xs">
                 <div>
-                  <span className="text-[10px] text-slate-500 font-semibold block">
+                  <span className="text-xs text-ink-muted font-semibold block">
                     Jaarlijkse Service (SLA/Licenties)
                   </span>
-                  <span className="text-sm font-semibold text-[#1e293b] font-mono">
+                  <span className="text-sm font-semibold text-ink tabular-nums">
                     € {(Number(yearlySubtotal) || 0).toLocaleString('nl-NL', { minimumFractionDigits: 2 })} / jaar
                   </span>
                 </div>
-                <span className="text-[10px] text-slate-500 font-bold">excl. BTW</span>
+                <span className="text-xs text-ink-muted font-semibold">excl. BTW</span>
               </div>
             )}
 {monthlySubtotal > 0 && (
-              <div className="p-3 rounded-md bg-slate-50 border border-slate-200 flex items-center justify-between text-xs">
+              <div className="p-3 rounded-md bg-canvas border border-line flex items-center justify-between text-xs">
                 <div>
-                  <span className="text-[10px] text-slate-500 font-semibold block">
+                  <span className="text-xs text-ink-muted font-semibold block">
                     Maandelijkse Service (SLA)
                   </span>
-                  <span className="text-sm font-semibold text-[#1e293b] font-mono">
+                  <span className="text-sm font-semibold text-ink tabular-nums">
                     € {(Number(monthlySubtotal) || 0).toLocaleString('nl-NL', { minimumFractionDigits: 2 })} / mnd
                   </span>
                 </div>
-                <span className="text-[10px] text-slate-500 font-bold">excl. BTW</span>
+                <span className="text-xs text-ink-muted font-semibold">excl. BTW</span>
               </div>
             )}
 
             {/* Payment Terms & Terms Info */}
-            <div className="pt-2 border-t border-slate-200 space-y-1.5">
-              <label className="block text-[10px] font-semibold text-slate-500">
+            <div className="pt-2 border-t border-line space-y-1.5">
+              <label className="block text-xs font-semibold text-ink-muted">
                 Betalingsvoorwaarden:
               </label>
               <textarea
                 rows={2}
                 value={quote.paymentTerms}
                 onChange={(e) => onUpdateQuote({ ...quote, paymentTerms: e.target.value })}
-                className="w-full bg-slate-50 border border-slate-300 rounded-md p-2.5 text-xs text-[#1e293b] font-medium leading-relaxed focus:outline-none focus:border-[#7b68ee] focus:ring-1 focus:ring-[#7b68ee]/30 focus:bg-white resize-none"
+                className="w-full rounded-control p-2.5 text-sm text-ink leading-relaxed resize-none border border-line-strong bg-panel outline-none focus:border-ink focus:ring-2 focus:ring-ink/15"
                 placeholder="bv. 30% bij start project, rest bij oplevering. Betaalbaar binnen 14 dagen."
               />
             </div>
@@ -686,16 +656,16 @@ export const BuilderView: React.FC<BuilderViewProps> = ({
           </div>
 
           {/* Persoonlijk Woord Card */}
-          <div className="bg-white border border-slate-200 rounded-lg p-5 shadow-xs space-y-2">
-            <h4 className="text-xs font-bold text-slate-800 flex items-center gap-1.5 mb-2">
-              <Sparkles className="w-3.5 h-3.5 text-[#7b68ee]" />
+          <div className="bg-white border border-line rounded-card p-5 space-y-2">
+            <h4 className="text-xs font-semibold text-ink flex items-center gap-1.5 mb-2">
+              <Sparkles className="w-3.5 h-3.5 text-ink" />
               Persoonlijk Woord (Klantportaal)
             </h4>
             <textarea
               rows={4}
               value={quote.customIntroMessage || ''}
               onChange={(e) => onUpdateQuote({ ...quote, customIntroMessage: e.target.value })}
-              className="w-full bg-slate-50 border border-slate-300 rounded-md p-2.5 text-xs text-[#1e293b] font-medium leading-relaxed focus:outline-none focus:border-[#7b68ee] focus:ring-1 focus:ring-[#7b68ee]/30 focus:bg-white resize-y"
+              className="w-full rounded-control p-2.5 text-sm text-ink leading-relaxed resize-y border border-line-strong bg-panel outline-none focus:border-ink focus:ring-2 focus:ring-ink/15"
               placeholder="Typ hier een persoonlijke welkomstboodschap voor in het klantenportaal..."
             />
           </div>

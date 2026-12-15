@@ -36,43 +36,43 @@ export const SetPasswordScreen: React.FC<SetPasswordScreenProps> = ({ onComplete
 
   if (success) {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
-        <div className="bg-white p-8 rounded-2xl shadow-xl w-full max-w-md text-center space-y-4">
-          <div className="w-16 h-16 bg-emerald-100 rounded-full flex items-center justify-center mx-auto mb-4">
-            <CheckCircle2 className="w-8 h-8 text-emerald-600" />
+      <div className="min-h-screen bg-canvas flex items-center justify-center p-4">
+        <div className="bg-white p-6 rounded-card shadow-overlay w-full max-w-md text-center space-y-4">
+          <div className="w-16 h-16 bg-success-soft rounded-full flex items-center justify-center mx-auto mb-4">
+            <CheckCircle2 className="w-8 h-8 text-success" />
           </div>
-          <h2 className="text-2xl font-bold text-slate-900">Wachtwoord Ingesteld!</h2>
-          <p className="text-slate-500">Je account is nu veilig ingesteld. Je wordt doorgestuurd naar je portaal...</p>
+          <h2 className="text-2xl font-semibold text-ink">Wachtwoord Ingesteld!</h2>
+          <p className="text-ink-muted">Je account is nu veilig ingesteld. Je wordt doorgestuurd naar je portaal...</p>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
-      <div className="w-full max-w-md bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden p-8 space-y-6">
+    <div className="min-h-screen bg-canvas flex items-center justify-center p-4">
+      <div className="w-full max-w-md bg-white rounded-card shadow-overlay border border-line overflow-hidden p-6 space-y-6">
         <div className="text-center space-y-2">
-          <div className="w-12 h-12 bg-[#7b68ee]/10 rounded-full flex items-center justify-center mx-auto mb-4">
-            <Lock className="w-6 h-6 text-[#7b68ee]" />
+          <div className="w-12 h-12 bg-selected rounded-full flex items-center justify-center mx-auto mb-4">
+            <Lock className="w-6 h-6 text-ink" />
           </div>
-          <h1 className="text-2xl font-bold text-slate-900">Welkom!</h1>
-          <p className="text-slate-500 text-sm">Stel een veilig wachtwoord in voor je nieuwe account om de registratie te voltooien.</p>
+          <h1 className="text-2xl font-semibold text-ink">Welkom!</h1>
+          <p className="text-ink-muted text-sm">Stel een veilig wachtwoord in voor je nieuwe account om de registratie te voltooien.</p>
         </div>
 
         {error && (
-          <div className="p-3 bg-rose-50 text-rose-600 text-sm rounded-lg border border-rose-100">
+          <div className="p-3 bg-danger-soft text-danger text-sm rounded-control border border-danger/25">
             {error}
           </div>
         )}
 
         <form onSubmit={handleSetPassword} className="space-y-4">
           <div className="space-y-1.5">
-            <label className="text-xs font-bold text-slate-700 block">Nieuw Wachtwoord</label>
+            <label className="text-xs font-semibold text-ink-muted block">Nieuw Wachtwoord</label>
             <input
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#7b68ee]"
+              className="w-full px-3 min-h-11 py-1.5 sm:min-h-9 rounded-control border border-line-strong bg-panel outline-none focus:border-ink focus:ring-2 focus:ring-ink/15"
               placeholder="Minimaal 6 karakters"
               minLength={6}
               required
@@ -81,7 +81,7 @@ export const SetPasswordScreen: React.FC<SetPasswordScreenProps> = ({ onComplete
           <button
             type="submit"
             disabled={isLoading || password.length < 6}
-            className="w-full flex items-center justify-center gap-2 py-3 px-4 bg-[#7b68ee] hover:bg-[#6a5ad6] text-white rounded-lg font-bold text-sm transition-colors disabled:opacity-50"
+            className="w-full flex items-center justify-center gap-2 min-h-11 py-1.5 sm:min-h-9 px-3.5 bg-ink hover:bg-ink/85 text-white rounded-control font-medium text-sm transition-colors disabled:opacity-50"
           >
             {isLoading ? 'Bezig met opslaan...' : 'Wachtwoord Opslaan'}
             <ArrowRight className="w-4 h-4" />

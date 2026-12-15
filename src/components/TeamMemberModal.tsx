@@ -60,33 +60,33 @@ export const TeamMemberModal = ({ isOpen, member, onClose, onSave, onDelete }: T
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={onClose}
-            className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm" 
+            className="absolute inset-0 bg-ink/50" 
           />
           <motion.div 
             initial={{ x: '100%' }}
             animate={{ x: 0 }}
             exit={{ x: '100%' }}
             transition={{ type: 'spring', damping: 25, stiffness: 200 }}
-            className="relative w-full max-w-2xl bg-white shadow-2xl h-full flex flex-col"
+            className="relative w-full max-w-2xl bg-white shadow-overlay h-full flex flex-col"
             onClick={(e) => e.stopPropagation()}
           >
-        <div className="p-10 border-b border-black/5 flex items-center justify-between">
+        <div className="p-6 border-b border-line flex items-center justify-between">
           <div>
-            <h2 className="text-2xl font-bold text-slate-900">
+            <h2 className="text-base font-semibold text-ink">
               {member ? 'Bewerk Teamlid' : 'Nieuw Teamlid'}
             </h2>
-            <p className="text-xs text-slate-500 font-bold mt-1">Teambeheer</p>
+            <p className="text-xs text-ink-muted font-semibold mt-1">Teambeheer</p>
           </div>
-          <button onClick={onClose} className="p-2 hover:bg-slate-50 rounded-full text-slate-400 transition-colors">
+          <button onClick={onClose} className="p-2 hover:bg-hover rounded-full text-ink-subtle transition-colors">
             <X size={24} />
           </button>
         </div>
 
         <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto min-h-0 flex flex-col">
-          <div className="p-10 space-y-8">
+          <div className="p-6 space-y-6">
             <div className="space-y-2">
-              <label className="text-[10px] font-bold text-slate-500 flex items-center gap-2">
-                <User size={12} className="text-[#7b68ee]" />
+              <label className="text-xs font-semibold text-ink-muted flex items-center gap-2">
+                <User size={12} className="text-ink" />
                 Volledige Naam
               </label>
               <input 
@@ -94,14 +94,14 @@ export const TeamMemberModal = ({ isOpen, member, onClose, onSave, onDelete }: T
                 type="text" 
                 value={formData.name}
                 onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                className="w-full bg-slate-50 border-none rounded-2xl p-4 text-sm font-bold focus:ring-2 focus:ring-[#7b68ee]/30 transition-all placeholder:font-normal placeholder:text-slate-400"
+                className="w-full rounded-control min-h-11 px-3 py-1.5 sm:min-h-9 text-sm border border-line-strong bg-panel outline-none focus:border-ink focus:ring-2 focus:ring-ink/15"
                 placeholder="Bijv. Sarah Peeters"
               />
             </div>
 
             <div className="space-y-2">
-              <label className="text-[10px] font-bold text-slate-500 flex items-center gap-2">
-                <Mail size={12} className="text-[#7b68ee]" />
+              <label className="text-xs font-semibold text-ink-muted flex items-center gap-2">
+                <Mail size={12} className="text-ink" />
                 E-mailadres
               </label>
               <input 
@@ -109,21 +109,21 @@ export const TeamMemberModal = ({ isOpen, member, onClose, onSave, onDelete }: T
                 type="email" 
                 value={formData.email}
                 onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                className="w-full bg-slate-50 border-none rounded-2xl p-4 text-sm font-bold focus:ring-2 focus:ring-[#7b68ee]/30 transition-all placeholder:font-normal placeholder:text-slate-400"
+                className="w-full rounded-control min-h-11 px-3 py-1.5 sm:min-h-9 text-sm border border-line-strong bg-panel outline-none focus:border-ink focus:ring-2 focus:ring-ink/15"
                 placeholder="sarah@agency.com"
               />
             </div>
 
             <div className="space-y-2">
-              <label className="text-[10px] font-bold text-slate-500 flex items-center gap-2">
-                <Shield size={12} className="text-[#7b68ee]" />
+              <label className="text-xs font-semibold text-ink-muted flex items-center gap-2">
+                <Shield size={12} className="text-ink" />
                 Rol / Functie
               </label>
               <select 
                 required
                 value={formData.role}
                 onChange={(e) => setFormData({ ...formData, role: e.target.value })}
-                className="w-full bg-slate-50 border-none rounded-2xl p-4 text-sm font-bold focus:ring-2 focus:ring-[#7b68ee]/30 transition-all appearance-none"
+                className="w-full rounded-control min-h-11 px-3 py-1.5 sm:min-h-9 text-sm border border-line-strong bg-panel outline-none focus:border-ink focus:ring-2 focus:ring-ink/15"
               >
                 {roles.map(role => (
                   <option key={role} value={role}>{role}</option>
@@ -132,7 +132,7 @@ export const TeamMemberModal = ({ isOpen, member, onClose, onSave, onDelete }: T
             </div>
           </div>
 
-          <div className="p-10 border-t border-black/5 bg-slate-50 flex flex-col md:flex-row items-center justify-between gap-6 sticky bottom-0">
+          <div className="p-6 border-t border-line bg-canvas flex flex-col md:flex-row items-center justify-between gap-6 sticky bottom-0">
              {member && onDelete && (
                <button 
                  type="button" 
@@ -142,7 +142,7 @@ export const TeamMemberModal = ({ isOpen, member, onClose, onSave, onDelete }: T
                      onClose();
                    }
                  }}
-                 className="text-[10px] font-bold text-red-500 hover:underline"
+                 className="text-xs font-medium text-danger hover:underline"
                >
                  Teamlid verwijderen
                </button>
@@ -152,7 +152,7 @@ export const TeamMemberModal = ({ isOpen, member, onClose, onSave, onDelete }: T
              
              <div className="flex gap-4 w-full md:w-auto">
                <Button type="button" variant="secondary" className="flex-1 md:flex-none" onClick={onClose}>Annuleren</Button>
-               <Button type="submit" className="flex-1 md:flex-none shadow-xl">
+               <Button type="submit" className="flex-1 md:flex-none">
                  {member ? 'Wijzigingen Opslaan' : 'Teamlid Toevoegen'}
                </Button>
              </div>

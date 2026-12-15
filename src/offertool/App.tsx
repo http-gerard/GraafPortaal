@@ -16,6 +16,7 @@ import { SendEmailModal } from './components/SendEmailModal';
 import { SignatureModal } from './components/SignatureModal';
 import { InvoiceModal } from './components/InvoiceModal';
 import { ClientQuotePortal } from './components/ClientQuotePortal';
+import { SkillPresentationStudio } from './components/SkillPresentationStudio';
 import { generatePdfDocument } from './services/pdfService';
 import { generatePowerPointPresentation } from './services/pptxService';
 import { syncQuoteToPortal } from './services/telemetryService';
@@ -34,8 +35,20 @@ export default function App() {
   // Load saved quotes list or initial mock quotes
   const [quotes, setQuotes] = useState<QuoteData[]>([]);
   const [isLoaded, setIsLoaded] = useState(false);
+
+  const [isClientPortalActive, setIsClientPortalActive] = useState<boolean>(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      return params.get('view') === 'client' || params.get('portal') === 'true';
+    }
+    return false;
+  });
   
   useEffect(() => {
+    if (isClientPortalActive) {
+      setIsLoaded(true);
+      return;
+    }
     const fetchQuotes = async () => {
       const { data, error } = await supabase.from('quotes').select('*');
       if (data && data.length > 0) {
@@ -48,7 +61,7 @@ export default function App() {
       setIsLoaded(true);
     };
     fetchQuotes();
-  }, []);
+  }, [isClientPortalActive]);
 
   const [currentQuoteId, setCurrentQuoteId] = useState<string>(() => {
     // Check URL params for direct client view or quote ID
@@ -67,15 +80,7 @@ export default function App() {
     return quotes[0]?.id || generateUUID();
   });
 
-  const [isClientPortalActive, setIsClientPortalActive] = useState<boolean>(() => {
-    if (typeof window !== 'undefined') {
-      const params = new URLSearchParams(window.location.search);
-      return params.get('view') === 'client' || params.get('portal') === 'true';
-    }
-    return false;
-  });
-
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'builder' | 'preview' | 'timeline' | 'activity'>('dashboard');
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'builder' | 'presentation' | 'preview' | 'timeline' | 'activity'>('dashboard');
   const [isTeamleaderModalOpen, setIsTeamleaderModalOpen] = useState(false);
   const [isNewQuoteWizardOpen, setIsNewQuoteWizardOpen] = useState(false);
   const [isPresentationOpen, setIsPresentationOpen] = useState(false);
@@ -87,6 +92,7 @@ export default function App() {
 
   const [isExportingPdf, setIsExportingPdf] = useState(false);
   const [isExportingPptx, setIsExportingPptx] = useState(false);
+  const [launchingQuoteId, setLaunchingQuoteId] = useState<string | null>(null);
 
   // Sync DOWN signed quotes from the server every 3 seconds (so Admin sees signatures instantly)
   useEffect(() => {
@@ -142,9 +148,9 @@ export default function App() {
 
     const syncQuoteToDB = async (q: QuoteData) => {
     try {
-      const subtotal = q.items?.filter(i => i.selected).reduce((sum, item) => sum + (item.price || 0), 0) || 0;
-      const discount = q.overallDiscountType === 'percentage' ? subtotal * (q.overallDiscountValue / 100) : q.overallDiscountValue;
-      const totalAmount = subtotal - discount;
+      const subtotal = q.items?.filter(i => i.selected).reduce((sum, item) => sum + ((Number(item.price) || 0) * (Number(item.quantity) || 1)), 0) || 0;
+      const discount = q.overallDiscountType === 'percentage' ? subtotal * ((Number(q.overallDiscountValue) || 0) / 100) : (Number(q.overallDiscountValue) || 0);
+      const totalAmount = Math.max(0, subtotal - discount);
       const { data: existing } = await supabase.from('quotes').select('id').eq('id', q.id).maybeSingle();
       
       if (existing) {
@@ -174,11 +180,16 @@ export default function App() {
   };
 
   const handleUpdateQuote = (updatedQuote: QuoteData) => {
-    setQuotes(prev => prev.map(q => q.id === updatedQuote.id ? updatedQuote : q));
+    setQuotes(prev => {
+      const exists = prev.some(q => q.id === updatedQuote.id);
+      return exists
+        ? prev.map(q => q.id === updatedQuote.id ? updatedQuote : q)
+        : [updatedQuote, ...prev];
+    });
     syncQuoteToDB(updatedQuote);
   };
 
-  const handleSelectQuote = (id: string, targetTab: 'builder' | 'preview' = 'builder') => {
+  const handleSelectQuote = (id: string, targetTab: 'builder' | 'presentation' | 'preview' = 'builder') => {
     setCurrentQuoteId(id);
     setActiveTab(targetTab);
   };
@@ -213,6 +224,7 @@ export default function App() {
     };
 
     setQuotes(prev => [newQuote, ...prev]);
+    syncQuoteToDB(newQuote);
     setCurrentQuoteId(newId);
     setActiveTab('builder');
   };
@@ -270,6 +282,7 @@ export default function App() {
   };
 
   const handleSignQuote = (payload: any) => {
+    const baseQuote = (isClientPortalActive && fetchedQuote) ? fetchedQuote : currentQuote;
     let updated: QuoteData;
     let signerName = 'Klant';
     if (payload.status && payload.quoteNumber) {
@@ -279,14 +292,38 @@ export default function App() {
     } else {
       // It's DigitalSignature from ClientQuotePortal
       updated = {
-        ...currentQuote,
+        ...baseQuote,
         status: 'akkoord',
         digitalSignature: payload
       };
       signerName = payload.signedBy;
     }
+    if (isClientPortalActive) {
+      // In unauthenticated prospect mode, /api/signature/notify persists to Supabase via service role
+      setFetchedQuote(updated);
+      showToast(`Offerte ${updated.quoteNumber} digitaal ondertekend door ${signerName}!`);
+      return;
+    }
     handleUpdateQuote(updated);
-    showToast(`Offerte ${currentQuote.quoteNumber} digitaal ondertekend door ${signerName}!`);
+    // Automatically register recurring services from signed quote into Maandelijkse Projecten
+    fetch('/api/portal/monthly-projects/from-quote', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ quote: updated }),
+    })
+      .then((r) => r.json())
+      .then((d) => {
+        if (d?.created) {
+          showToast(
+            `Offerte ${updated.quoteNumber} getekend door ${signerName} — maandelijks traject automatisch aangemaakt!`
+          );
+        } else {
+          showToast(`Offerte ${updated.quoteNumber} digitaal ondertekend door ${signerName}!`);
+        }
+      })
+      .catch(() => {
+        showToast(`Offerte ${updated.quoteNumber} digitaal ondertekend door ${signerName}!`);
+      });
   };
 
   const handleInvoiceCreated = (invoice: QuoteInvoice) => {
@@ -296,6 +333,40 @@ export default function App() {
     };
     handleUpdateQuote(updated);
     showToast(`Voorschotfactuur ${invoice.invoiceNumber} aangemaakt!`);
+  };
+
+  const handleLaunchProjectFromQuote = async (targetQuote: QuoteData) => {
+    if (!targetQuote?.id || launchingQuoteId) return;
+    setLaunchingQuoteId(targetQuote.id);
+    try {
+      const res = await fetch(`/api/quotes/${encodeURIComponent(targetQuote.id)}/launch-project`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ quote: targetQuote }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.success) {
+        showToast(data?.error || 'Kon project niet opstarten vanuit offerte.');
+        return;
+      }
+      if (data.quote) {
+        setQuotes((prev) => prev.map((q) => (q.id === data.quote.id ? data.quote : q)));
+      }
+      const parts: string[] = [];
+      if (data.clientCreated) parts.push('klant toegevoegd');
+      if (data.projectCreated) parts.push('project + 5 fases aangemaakt');
+      if (data.oneDriveCreated) parts.push('OneDrive-map aangemaakt');
+      if (data.monthlyCreated) parts.push('maandelijks pakket gestart');
+      showToast(
+        parts.length > 0
+          ? `Project gestart (${parts.join(', ')})!`
+          : 'Project was al gekoppeld en staat klaar bij Projecten!'
+      );
+    } catch (err: any) {
+      showToast(err?.message || 'Netwerkfout bij opstarten project.');
+    } finally {
+      setLaunchingQuoteId(null);
+    }
   };
 
   const handleExportPdf = async () => {
@@ -335,18 +406,30 @@ export default function App() {
     }
   };
 
-    const [fetchedQuote, setFetchedQuote] = useState<QuoteData | null>(null);
+  const [fetchedQuote, setFetchedQuote] = useState<QuoteData | null>(null);
+  const [isLoadingProspectQuote, setIsLoadingProspectQuote] = useState<boolean>(isClientPortalActive);
+  const [prospectQuoteNotFound, setProspectQuoteNotFound] = useState<boolean>(false);
 
   useEffect(() => {
     if (isClientPortalActive && currentQuoteId) {
+      setIsLoadingProspectQuote(true);
+      setProspectQuoteNotFound(false);
       fetch(`/api/quotes/${currentQuoteId}`)
         .then(r => r.ok ? r.json() : null)
         .then(data => {
           if (data && data.quote) {
             setFetchedQuote(data.quote);
+          } else {
+            setProspectQuoteNotFound(true);
           }
         })
-        .catch(console.error);
+        .catch((err) => {
+          console.error(err);
+          setProspectQuoteNotFound(true);
+        })
+        .finally(() => {
+          setIsLoadingProspectQuote(false);
+        });
     }
   }, [isClientPortalActive, currentQuoteId]);
 
@@ -355,6 +438,26 @@ export default function App() {
 
   // If in client view mode (e.g. from unique link or preview button)
   if (isClientPortalActive) {
+    if (isLoadingProspectQuote) {
+      return (
+        <div className="min-h-screen bg-canvas flex flex-col items-center justify-center gap-3 text-ink-muted">
+          <div className="w-8 h-8 border-4 border-ink border-t-transparent rounded-full animate-spin" />
+          <p className="text-sm font-medium">Offerte wordt geladen…</p>
+        </div>
+      );
+    }
+    if (prospectQuoteNotFound && !fetchedQuote) {
+      return (
+        <div className="min-h-screen bg-canvas flex items-center justify-center p-6">
+          <div className="max-w-md w-full bg-white rounded-card border border-line p-6 text-center">
+            <h1 className="text-base font-semibold text-ink mb-2">Offerte niet gevonden</h1>
+            <p className="text-sm text-ink-muted">
+              Deze offertelink is ongeldig of niet langer beschikbaar. Neem contact op met Studio Graaf voor een nieuwe link.
+            </p>
+          </div>
+        </div>
+      );
+    }
     return (
       <ClientQuotePortal
         quote={displayQuote}
@@ -379,13 +482,13 @@ export default function App() {
   const isCurrentQuoteSigned = !!currentQuote?.digitalSignature || currentQuote?.status === 'akkoord';
 
   return (
-    <div className="min-h-screen bg-slate-50 text-[#1e293b] flex flex-col selection:bg-[#7b68ee] selection:text-white">
+    <div className="flex flex-col text-ink">
       
       {/* Toast Notification */}
       {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 bg-slate-900 text-white px-4 py-3 rounded-md shadow-xl flex items-center gap-3 border border-slate-200/20 animate-in slide-in-from-bottom-5">
-          <div className="w-2.5 h-2.5 rounded-full bg-[#7b68ee] animate-pulse" />
-          <span className="text-xs font-bold">{toastMessage}</span>
+        <div className="fixed bottom-6 right-6 z-50 bg-ink text-white px-4 py-3 rounded-card shadow-overlay flex items-center gap-3 animate-in slide-in-from-bottom-5">
+          <div className="w-2.5 h-2.5 rounded-full bg-accent" />
+          <span className="text-xs font-semibold">{toastMessage}</span>
         </div>
       )}
 
@@ -415,6 +518,8 @@ export default function App() {
           onPrint={handlePrint}
           isExportingPdf={isExportingPdf}
           isExportingPptx={isExportingPptx}
+          onLaunchProject={() => handleLaunchProjectFromQuote(currentQuote)}
+          isLaunchingProject={launchingQuoteId === currentQuote.id}
         />
       )}
 
@@ -430,6 +535,8 @@ export default function App() {
             onOpenAiGenerator={() => setIsAiModalOpen(true)}
             onDuplicateQuote={handleDuplicateQuote}
             onDeleteQuote={handleDeleteQuote}
+            onLaunchProject={handleLaunchProjectFromQuote}
+            launchingQuoteId={launchingQuoteId}
           />
         )}
 
@@ -446,9 +553,18 @@ export default function App() {
           />
         )}
 
+        {activeTab === 'presentation' && (
+          <SkillPresentationStudio
+            quote={currentQuote}
+            onUpdateQuote={handleUpdateQuote}
+            onShowToast={showToast}
+          />
+        )}
+
         {activeTab === 'preview' && (
           <QuotePreview
             quote={currentQuote}
+            onUpdateQuote={handleUpdateQuote}
             onExportPdf={handleExportPdf}
             onExportPptx={handleExportPptx}
             onPrint={handlePrint}
@@ -457,10 +573,6 @@ export default function App() {
               showToast('Offerte digitaal akkoord bevonden!');
             }}
             onOpenSignatureModal={() => setIsSignatureModalOpen(true)}
-            onOpenInvoiceModal={() => {
-              setModalTargetQuote(currentQuote);
-              setIsInvoiceModalOpen(true);
-            }}
             isExportingPdf={isExportingPdf}
             isExportingPptx={isExportingPptx}
           />
