@@ -18,12 +18,15 @@ const QUICK_MINUTES = [
 interface TicketModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSubmit: (ticket: any) => void;
+  /** Gooit een fout als opslaan mislukt; het venster blijft dan open. */
+  onSubmit: (ticket: any) => void | Promise<void>;
   onDelete?: (ticketId: string) => void;
   ticket?: Ticket | null;
   defaultClientId?: string;
   ticketAccounts?: Record<string, TicketCreditAccount>;
   onAccountsChange?: (accounts: Record<string, TicketCreditAccount>) => void;
+  /** Een klant ziet geen klantkeuze en geen tijdregistratie. */
+  viewMode?: 'agency' | 'client';
 }
 
 export const TicketModal = ({
@@ -35,6 +38,7 @@ export const TicketModal = ({
   defaultClientId,
   ticketAccounts = {},
   onAccountsChange,
+  viewMode = 'agency',
 }: TicketModalProps) => {
   const { clients } = useDatabase();
 
@@ -64,6 +68,8 @@ export const TicketModal = ({
   const [logNote, setLogNote] = React.useState('');
   const [loggingTime, setLoggingTime] = React.useState(false);
   const [logToast, setLogToast] = React.useState<string | null>(null);
+  const [saving, setSaving] = React.useState(false);
+  const [saveError, setSaveError] = React.useState(false);
 
   React.useEffect(() => {
     if (!isOpen) return;
@@ -82,6 +88,7 @@ export const TicketModal = ({
     setLogMinutesStr('15');
     setLogNote('');
     setLogToast(null);
+    setSaveError(false);
   }, [ticket, isOpen, resolveClientId]);
 
   const selectedClient = clients.find((c) => c.id === clientId) || null;
@@ -145,21 +152,31 @@ export const TicketModal = ({
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    onSubmit({
-      ...ticket,
-      clientId,
-      client: selectedClient?.name || ticket?.client || '',
-      title,
-      description,
-      type,
-      priority: 'Gemiddeld',
-      status,
-      updatedAt: new Date().toLocaleDateString('nl-BE'),
-      createdAt: ticket?.createdAt || new Date().toLocaleDateString('nl-BE'),
-    });
-    onClose();
+    if (saving) return;
+    setSaving(true);
+    setSaveError(false);
+    try {
+      await onSubmit({
+        ...ticket,
+        clientId,
+        client: selectedClient?.name || ticket?.client || '',
+        title,
+        description,
+        type,
+        priority: ticket?.priority || 'Gemiddeld',
+        status,
+        updatedAt: new Date().toLocaleDateString('nl-BE'),
+        createdAt: ticket?.createdAt || new Date().toLocaleDateString('nl-BE'),
+      });
+      onClose();
+    } catch (err) {
+      console.error('Ticket opslaan mislukt:', err);
+      setSaveError(true);
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -184,10 +201,12 @@ export const TicketModal = ({
             <div className="p-6 border-b border-line flex items-center justify-between">
               <div>
                 <h2 className="text-base font-semibold text-ink">
-                  {ticket ? 'Ticket Beheren & Tijd Afboeken' : 'Nieuw Support Ticket'}
+                  {!ticket ? 'Nieuw Support Ticket' : viewMode === 'client' ? 'Ticket Bekijken' : 'Ticket Beheren & Tijd Afboeken'}
                 </h2>
                 <p className="text-ink-muted text-xs mt-0.5">
-                  Koppel aan een klant uit Client Hub en boek gewerkte minuten direct af van het credit-saldo.
+                  {viewMode === 'client'
+                    ? 'Beschrijf je vraag of probleem. Studio Graaf krijgt meteen bericht.'
+                    : 'Koppel aan een klant uit Client Hub en boek gewerkte minuten direct af van het credit-saldo.'}
                 </p>
               </div>
               <button
@@ -201,6 +220,7 @@ export const TicketModal = ({
             <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto min-h-0 flex flex-col">
               <div className="p-6 space-y-6">
                 {/* Klant kiezen uit Client Hub */}
+                {viewMode === 'agency' && (
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
                     <label className="text-xs font-semibold text-ink-subtle flex items-center gap-1.5">
@@ -240,6 +260,7 @@ export const TicketModal = ({
                     ))}
                   </select>
                 </div>
+                )}
 
                 <div className="space-y-2">
                   <label className="text-xs font-semibold text-ink-subtle">Onderwerp</label>
@@ -299,7 +320,7 @@ export const TicketModal = ({
                 </div>
 
                 {/* Direct Credits / Tijd afboeken op dit ticket */}
-                {ticket && (
+                {ticket && viewMode === 'agency' && (
                   <div className="rounded-card bg-canvas border border-line p-5 space-y-4">
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
@@ -344,7 +365,7 @@ export const TicketModal = ({
                         <input
                           type="number"
                           min={1}
-                          step={5}
+                          step={1}
                           value={logMinutesStr}
                           onChange={(e) => setLogMinutesStr(e.target.value)}
                           placeholder="min"
@@ -413,7 +434,12 @@ export const TicketModal = ({
                 )}
               </div>
 
-              <div className="p-6 border-t border-line bg-canvas flex items-center justify-between gap-3 mt-auto sticky bottom-0">
+              <div className="p-6 border-t border-line bg-canvas flex flex-wrap items-center justify-between gap-3 mt-auto sticky bottom-0">
+                {saveError && (
+                  <p role="alert" className="w-full text-sm text-danger">
+                    Het ticket kon niet worden opgeslagen. Probeer het opnieuw.
+                  </p>
+                )}
                 {ticket && onDelete ? (
                   <button
                     type="button"
@@ -434,7 +460,7 @@ export const TicketModal = ({
                   <Button type="button" variant="secondary" onClick={onClose}>
                     Annuleren
                   </Button>
-                  <Button type="submit">{ticket ? 'Ticket Opslaan' : 'Ticket Aanmaken'}</Button>
+                  <Button type="submit" disabled={saving}>{saving ? 'Opslaan...' : ticket ? 'Ticket Opslaan' : 'Ticket Aanmaken'}</Button>
                 </div>
               </div>
             </form>

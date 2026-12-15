@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { supabase } from './lib/supabase';
+import { getAccess } from './lib/access';
 import { LoginScreen } from './components/auth/LoginScreen';
 import { SetPasswordScreen } from './components/auth/SetPasswordScreen';
 import { DatabaseProvider } from './contexts/DatabaseContext';
@@ -11,6 +12,7 @@ import { DatabaseProvider } from './contexts/DatabaseContext';
 import * as React from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Plus } from 'lucide-react';
+import { Button } from './components/UI';
 import { Sidebar } from './components/Sidebar';
 import { Dashboard } from './components/Dashboard';
 import { Tasks } from './components/Tasks';
@@ -93,32 +95,18 @@ export default function App() {
       // ignore
     }
   }, []);
-  const [viewMode, setViewMode] = React.useState<'agency' | 'client'>('agency');
+  // Teamleden kunnen met ?portal=<klant-id> het portaal van een klant bekijken
+  const [previewClientId] = React.useState(() => new URLSearchParams(window.location.search).get('portal'));
 
-  // Set role automatically based on metadata or email when session loads
-  const hasInitializedRole = React.useRef(false);
+  // Een klant zit altijd vast aan de eigen klantfiche; een link kan dat niet veranderen
+  const access = getAccess(session?.user);
+  const portalClientId = access?.role === 'client' ? access.clientId : previewClientId;
+  const viewMode = portalClientId ? 'client' : 'agency';
+
+  const userId = session?.user?.id;
   useEffect(() => {
-    if (session?.user && !hasInitializedRole.current) {
-      hasInitializedRole.current = true;
-      const role = session.user.user_metadata?.role;
-      
-      if (role === 'client') {
-        setViewMode('client');
-        setActiveTab('portal');
-        if (session.user.user_metadata?.client_id) {
-          setPortalClientId(session.user.user_metadata.client_id);
-        }
-      } else if (session.user.email && session.user.email.endsWith('@studio-graaf.be')) {
-        setViewMode('agency');
-      } else {
-        // Fallback for the demo if someone logs in with a random email but no role metadata
-        // Real app would probably block this or default to client
-        setViewMode('agency'); 
-      }
-    } else if (!session?.user) {
-      hasInitializedRole.current = false;
-    }
-  }, [session]);
+    if (userId && portalClientId) setActiveTab('portal');
+  }, [userId, portalClientId, setActiveTab]);
   const [isTaskModalOpen, setIsTaskModalOpen] = React.useState(false);
   const [selectedProjectId, setSelectedProjectId] = React.useState<string | null>(() => {
     try {
@@ -134,22 +122,11 @@ export default function App() {
       return null;
     }
   });
-  const [portalClientId, setPortalClientId] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const portalId = params.get('portal');
-    const quoteId = params.get('quoteId');
-    const view = params.get('view');
-    
-    if (portalId) {
-      setPortalClientId(portalId);
-      setViewMode('client');
-      setActiveTab('portal');
-    } else if (quoteId && view === 'client') {
-      // Direct link to Quote Presentation
-      setActiveTab('offertes');
-    }
+    // Direct link to Quote Presentation
+    if (params.get('quoteId') && params.get('view') === 'client') setActiveTab('offertes');
   }, []);
 
   const handleViewProject = (id: string) => {
@@ -182,33 +159,26 @@ export default function App() {
   };
 
   const renderView = () => {
-    if (viewMode === 'client') {
+    if (portalClientId) {
       switch (activeTab) {
-        case 'portal':
-          return (
-            <ClientPortal 
-              clientId={portalClientId || undefined}
-              onViewProject={handleViewProject} 
-              onViewAllProjects={() => setActiveTab('projects')}
-            />
-          );
         case 'projects':
         case 'project-details':
           return (
             <ProjectDetails 
               projectId={selectedProjectId || undefined} 
+              clientId={portalClientId}
               onAddTask={() => setIsTaskModalOpen(true)}
               onNavigateToProject={handleViewProject}
-              onNavigateToClient={handleViewClient}
+              onNavigateToClient={() => setActiveTab('portal')}
               viewMode={viewMode}
             />
           );
         case 'settings':
           return <Settings viewMode={viewMode} />;
         default:
-          return (activeTab === 'project-details' || activeTab === 'projects') ? renderView() : (
+          return (
             <ClientPortal 
-              clientId={portalClientId || undefined}
+              clientId={portalClientId}
               onViewProject={handleViewProject} 
               onViewAllProjects={() => setActiveTab('projects')}
             />
@@ -297,6 +267,21 @@ export default function App() {
 
   if (needsPassword && session) {
     return <SetPasswordScreen onComplete={() => setNeedsPassword(false)} />;
+  }
+
+  if (!access) {
+    return (
+      <div className="min-h-screen bg-canvas flex items-center justify-center p-4">
+        <div className="w-full max-w-md bg-panel rounded-card border border-line p-6 text-center space-y-4">
+          <img src="/logo.png" alt="Studio Graaf" className="h-6 mx-auto object-contain" />
+          <h1 className="text-base font-semibold text-ink">Dit account heeft nog geen toegang</h1>
+          <p className="text-sm text-ink-muted">
+            Neem contact op met Studio Graaf. Kreeg je net toegang, meld je dan af en opnieuw aan.
+          </p>
+          <Button onClick={() => supabase.auth.signOut()}>Afmelden</Button>
+        </div>
+      </div>
+    );
   }
 
   return (

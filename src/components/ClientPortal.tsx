@@ -30,14 +30,14 @@ import { Ticket } from '../types';
 interface ClientPortalProps {
   onViewProject?: (id: string) => void;
   onViewAllProjects?: () => void;
-  clientId?: string;
+  clientId: string;
 }
 
 export const ClientPortal = ({ onViewProject, onViewAllProjects, clientId }: ClientPortalProps) => {
-  const { projects, teamMembers, tickets: dbTickets, clients, tasks, refreshData } = useDatabase();
+  const { projects, teamMembers, tickets: dbTickets, clients, tasks, isLoading, refreshData } = useDatabase();
 
-  // Find current client based on clientId or default to first one
-  const currentClient = clients.find(c => c.id === clientId) || clients[0];
+  // Nooit terugvallen op een andere klant: dan zou iemand andermans portaal zien
+  const currentClient = clients.find(c => c.id === clientId);
   const clientName = currentClient?.name || '';
   
   const [tickets, setTickets] = React.useState<Ticket[]>(dbTickets.filter(t => t.client === clientName));
@@ -66,7 +66,13 @@ export const ClientPortal = ({ onViewProject, onViewAllProjects, clientId }: Cli
       .catch(() => setCreditAccount(null));
   }, [currentClient?.id]);
 
-  if (!currentClient) return <div className="p-6 text-center text-ink-muted font-semibold">Geen klanten gevonden.</div>;
+  if (!currentClient) {
+    return (
+      <div className="p-6 text-center text-sm text-ink-muted">
+        {isLoading ? 'Portaal wordt geladen…' : 'Je klantpagina is niet gevonden. Neem contact op met Studio Graaf.'}
+      </div>
+    );
+  }
 
   const clientProjects = projects.filter(p => p.client === clientName);
   const clientProjectIds = clientProjects.map(p => p.id);
@@ -79,60 +85,56 @@ export const ClientPortal = ({ onViewProject, onViewAllProjects, clientId }: Cli
   );
 
   const handleLogTicket = async (ticketData: any) => {
-    try {
-      if (selectedTicket) {
-        const { error } = await supabase
-          .from('tickets')
-          .update({
-            title: ticketData.title,
-            description: ticketData.description,
-            type: ticketData.type,
-            status: ticketData.status || selectedTicket.status,
-          })
-          .eq('id', selectedTicket.id);
-        if (!error) {
-          setTickets(prev => prev.map(t => t.id === selectedTicket.id ? { ...t, ...ticketData } : t));
-          refreshData();
-        }
-      } else {
-        const { data, error } = await supabase
-          .from('tickets')
-          .insert({
-            title: ticketData.title,
-            description: ticketData.description,
-            type: ticketData.type || 'Support',
-            priority: 'Normaal',
-            status: 'Nieuw',
-            client_id: currentClient.id,
-          })
-          .select()
-          .single();
+    if (selectedTicket) {
+      const { error } = await supabase
+        .from('tickets')
+        .update({
+          title: ticketData.title,
+          description: ticketData.description,
+          type: ticketData.type,
+          status: ticketData.status || selectedTicket.status,
+        })
+        .eq('id', selectedTicket.id);
+      if (error) throw error;
+      setTickets(prev => prev.map(t => t.id === selectedTicket.id ? { ...t, ...ticketData } : t));
+      refreshData();
+    } else {
+      const { data, error } = await supabase
+        .from('tickets')
+        .insert({
+          title: ticketData.title,
+          description: ticketData.description,
+          type: ticketData.type,
+          priority: ticketData.priority,
+          status: 'Nieuw',
+          client_id: currentClient.id,
+        })
+        .select()
+        .single();
 
-        if (data && !error) {
-          const ticket: Ticket = {
-            ...ticketData,
-            id: data.id,
-            client: clientName,
-            status: 'Nieuw',
-            updatedAt: new Date().toLocaleDateString('nl-BE'),
-          };
-          setTickets(prev => [ticket, ...prev]);
-          refreshData();
-          // Notify Studio Graaf internally via SMTP if configured
-          fetch('/api/portal/notify-event', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              type: 'ticket_created',
-              clientName,
-              title: ticketData.title,
-              description: ticketData.description || '',
-            }),
-          }).catch(() => {});
-        }
+      if (error) throw error;
+      if (data) {
+        const ticket: Ticket = {
+          ...ticketData,
+          id: data.id,
+          client: clientName,
+          status: 'Nieuw',
+          updatedAt: new Date().toLocaleDateString('nl-BE'),
+        };
+        setTickets(prev => [ticket, ...prev]);
+        refreshData();
+        // Notify Studio Graaf internally via SMTP if configured
+        fetch('/api/portal/notify-event', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            type: 'ticket_created',
+            clientName,
+            title: ticketData.title,
+            description: ticketData.description || '',
+          }),
+        }).catch(() => {});
       }
-    } catch (err) {
-      console.error('Fout bij opslaan ticket:', err);
     }
   };
 
@@ -437,6 +439,7 @@ export const ClientPortal = ({ onViewProject, onViewAllProjects, clientId }: Cli
         }} 
         onSubmit={handleLogTicket} 
         ticket={selectedTicket}
+        viewMode="client"
       />
     </div>
   );

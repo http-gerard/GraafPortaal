@@ -27,6 +27,8 @@ const formatLastUpdated = (dateStr: string) => {
 
 interface ProjectDetailsProps {
   projectId?: string;
+  /** Toon enkel projecten van deze klant (klantenportaal). */
+  clientId?: string;
   onAddTask?: () => void;
   onNavigateToProject?: (id: string) => void;
   onNavigateToClient?: (id: string) => void;
@@ -36,14 +38,17 @@ interface ProjectDetailsProps {
 
 export const ProjectDetails = ({ 
   projectId, 
+  clientId,
   onAddTask,
   onNavigateToProject,
   onNavigateToClient,
   onNavigateToMonthly,
   viewMode = 'agency'
 }: ProjectDetailsProps) => {
-  const { projects, clients, teamMembers, tasks: dbTasks, refreshData } = useDatabase();
+  const { projects: allProjects, clients, teamMembers, tasks: dbTasks, refreshData } = useDatabase();
 
+  const clientName = clientId ? clients.find(c => c.id === clientId)?.name : undefined;
+  const projects = clientId ? allProjects.filter(p => clientName && p.client === clientName) : allProjects;
   const project = projects.find(p => p.id === projectId) || projects[0];
   if (!project) return <div className="p-6 text-center font-semibold text-ink-muted">Geen projecten gevonden.</div>;
   const [showNotification, setShowNotification] = React.useState(false);

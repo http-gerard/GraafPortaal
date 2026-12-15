@@ -1093,28 +1093,18 @@ export const ClientDetails = ({ clientId, onNavigateToProject, onNavigateToMonth
         ticketAccounts={ticketAccounts}
         onAccountsChange={setTicketAccounts}
         onSubmit={async (ticketData) => {
-          if (selectedClientTicket) {
-            await supabase
-              .from('tickets')
-              .update({
-                title: ticketData.title,
-                description: ticketData.description,
-                type: ticketData.type,
-                priority: ticketData.priority,
-                status: ticketData.status,
-                client_id: ticketData.clientId || displayClient.id,
-              })
-              .eq('id', selectedClientTicket.id);
-          } else {
-            await supabase.from('tickets').insert({
-              title: ticketData.title,
-              description: ticketData.description,
-              type: ticketData.type,
-              priority: ticketData.priority,
-              status: ticketData.status,
-              client_id: ticketData.clientId || displayClient.id,
-            });
-          }
+          const values = {
+            title: ticketData.title,
+            description: ticketData.description,
+            type: ticketData.type,
+            priority: ticketData.priority,
+            status: ticketData.status,
+            client_id: ticketData.clientId || displayClient.id,
+          };
+          const { error } = selectedClientTicket
+            ? await supabase.from('tickets').update(values).eq('id', selectedClientTicket.id)
+            : await supabase.from('tickets').insert(values);
+          if (error) throw error;
           await refreshData();
         }}
         onDelete={async (tid) => {

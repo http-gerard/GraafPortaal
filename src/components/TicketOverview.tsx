@@ -55,63 +55,59 @@ export const TicketOverview = () => {
   }, [ticketAccounts]);
 
   const handleAddTicket = async (ticketData: any) => {
-    try {
-      const matchedClient =
-        clients.find((c) => c.id === ticketData.clientId) ||
-        clients.find((c) => c.name === ticketData.client);
+    const matchedClient =
+      clients.find((c) => c.id === ticketData.clientId) ||
+      clients.find((c) => c.name === ticketData.client);
 
-      if (selectedTicket) {
-        const { error } = await supabase
-          .from('tickets')
-          .update({
-            title: ticketData.title,
-            description: ticketData.description,
-            type: ticketData.type,
-            priority: ticketData.priority,
-            status: ticketData.status,
-            client_id: matchedClient?.id || null,
-          })
-          .eq('id', selectedTicket.id);
+    if (selectedTicket) {
+      const { error } = await supabase
+        .from('tickets')
+        .update({
+          title: ticketData.title,
+          description: ticketData.description,
+          type: ticketData.type,
+          priority: ticketData.priority,
+          status: ticketData.status,
+          client_id: matchedClient?.id || null,
+        })
+        .eq('id', selectedTicket.id);
 
-        if (!error) {
-          setTickets(
-            tickets.map((t) =>
-              t.id === selectedTicket.id
-                ? { ...t, ...ticketData, client: matchedClient?.name || t.client }
-                : t
-            )
-          );
-          refreshData();
-        }
-      } else {
-        const { data, error } = await supabase
-          .from('tickets')
-          .insert({
-            title: ticketData.title,
-            description: ticketData.description,
-            type: ticketData.type,
-            priority: ticketData.priority,
-            status: ticketData.status,
-            client_id: matchedClient?.id || null,
-          })
-          .select()
-          .single();
+      if (error) throw error;
+      setTickets(
+        tickets.map((t) =>
+          t.id === selectedTicket.id
+            ? { ...t, ...ticketData, client: matchedClient?.name || t.client }
+            : t
+        )
+      );
+      refreshData();
+    } else {
+      const { data, error } = await supabase
+        .from('tickets')
+        .insert({
+          title: ticketData.title,
+          description: ticketData.description,
+          type: ticketData.type,
+          priority: ticketData.priority,
+          status: ticketData.status,
+          client_id: matchedClient?.id || null,
+        })
+        .select()
+        .single();
 
-        if (data && !error) {
-          setTickets([
-            {
-              ...ticketData,
-              id: data.id,
-              client: matchedClient?.name || 'Onbekende klant',
-              createdAt: data.created_at,
-            },
-            ...tickets,
-          ]);
-          refreshData();
-        }
+      if (error) throw error;
+      if (data) {
+        setTickets([
+          {
+            ...ticketData,
+            id: data.id,
+            client: matchedClient?.name || 'Onbekende klant',
+            createdAt: data.created_at,
+          },
+          ...tickets,
+        ]);
+        refreshData();
       }
-    } catch (err) {
-      console.error(err);
     }
   };
 
