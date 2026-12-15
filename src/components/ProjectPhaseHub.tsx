@@ -45,7 +45,7 @@ interface ProjectPhaseHubProps {
   viewMode: 'agency' | 'client';
   currentPhase: string;
   currentUserName?: string;
-  onPhaseChange?: (phaseName: string) => void;
+  onPhaseChange?: (phaseName: string, progress: number) => void;
   onTaskStatusChange?: (taskId: string, newStatus: TaskStatus) => void;
   onSelectTask?: (task: Task) => void;
   onActivityLog?: (text: string, type?: 'status' | 'feedback' | 'start') => void;
@@ -85,6 +85,8 @@ const DEFAULT_PHASES: ProjectPhaseItem[] = [
   { id: 'ph-4', name: 'Laatste Beoordeling', description: 'Aanpassingsmeeting en finale testen.', status: 'Gepland', deliverables: ['Aanpassingen verwerkt', 'GDPR & snelheidscheck'], clientVisible: true },
   { id: 'ph-5', name: 'Lancering', description: 'Livegang, overdracht en nazorg.', status: 'Gepland', deliverables: ['Livegang productie', 'Overdracht logins'], clientVisible: true },
 ];
+
+const phaseProgress = (index: number, total: number) => Math.round(((index + 1) / total) * 100);
 
 export const ProjectPhaseHub: React.FC<ProjectPhaseHubProps> = ({
   project,
@@ -227,7 +229,7 @@ export const ProjectPhaseHub: React.FC<ProjectPhaseHubProps> = ({
     await persistPhases(next);
     const changed = next.find((p) => p.id === id);
     if (status === 'Actief' && changed && onPhaseChange) {
-      onPhaseChange(changed.name);
+      onPhaseChange(changed.name, phaseProgress(next.indexOf(changed), next.length));
     }
   };
 
@@ -247,7 +249,7 @@ export const ProjectPhaseHub: React.FC<ProjectPhaseHubProps> = ({
 
     if (nextPhase) {
       setSelectedPhaseName(nextPhase.name);
-      onPhaseChange?.(nextPhase.name);
+      onPhaseChange?.(nextPhase.name, phaseProgress(idx + 1, phases.length));
       flash(`"${currentItem.name}" afgerond — "${nextPhase.name}" is nu actief!`);
     } else {
       // Final phase completed -> mark entire project as 'Klaar' (100%)

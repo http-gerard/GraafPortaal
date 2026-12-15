@@ -99,7 +99,7 @@ export function resolveAuth(user: any): Auth | null {
 }
 
 const CACHE_MS = 30_000;
-const cache = new Map<string, { auth: Auth | null; expires: number }>();
+const cache = new Map<string, { auth: Auth | null; userId: string; expires: number }>();
 
 export function createAuthenticate(supabase: SupabaseClient | null) {
   return async (req: Request, res: Response, next: NextFunction) => {
@@ -119,7 +119,7 @@ export function createAuthenticate(supabase: SupabaseClient | null) {
       }
       if (error || !data.user) return res.status(401).json({ success: false, error: "Je sessie is verlopen, log opnieuw in" });
 
-      entry = { auth: resolveAuth(data.user), expires: Date.now() + CACHE_MS };
+      entry = { auth: resolveAuth(data.user), userId: data.user.id, expires: Date.now() + CACHE_MS };
       if (!entry.auth) console.warn(`[Auth] Account zonder geldige rol geweigerd: ${data.user.id}`);
       if (cache.size > 500) cache.clear();
       cache.set(token, entry);
@@ -127,6 +127,7 @@ export function createAuthenticate(supabase: SupabaseClient | null) {
 
     if (!entry.auth) return res.status(403).json({ success: false, error: "Dit account heeft nog geen toegang" });
     res.locals.auth = entry.auth;
+    res.locals.userId = entry.userId;
     next();
   };
 }

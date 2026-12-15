@@ -20,6 +20,7 @@ export const clientNavItems = [
 export const parentTab: Record<string, string> = {
   'project-details': 'projects',
   'client-details': 'team',
+  'meeting-actions': 'tasks',
   balance: 'intern',
   btw: 'intern',
   monthly: 'intern',

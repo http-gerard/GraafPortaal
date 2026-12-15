@@ -52,9 +52,7 @@ export const ProjectDetails = ({
   const project = projects.find(p => p.id === projectId) || projects[0];
   if (!project) return <div className="p-6 text-center font-semibold text-ink-muted">Geen projecten gevonden.</div>;
   const [showNotification, setShowNotification] = React.useState(false);
-  const phases = ['Ontdekking', 'Ontwerp', 'Ontwikkeling', 'Laatste Beoordeling', 'Lancering'];
   const [currentPhase, setCurrentPhase] = React.useState(project.phase || 'Ontdekking');
-  const activeIndex = phases.indexOf(currentPhase);
   
   const [isEditingProject, setIsEditingProject] = React.useState(false);
   const [editedProject, setEditedProject] = React.useState(project);
@@ -383,14 +381,10 @@ export const ProjectDetails = ({
     }
   };
 
-  const handlePhaseClick = async (phase: string) => {
+  const handlePhaseClick = async (phase: string, newProgress: number) => {
     setCurrentPhase(phase);
     setShowNotification(true);
     setTimeout(() => setShowNotification(false), 3000);
-    
-    // Calculate new progress based on phase index
-    const phaseIndex = phases.indexOf(phase);
-    const newProgress = Math.min(100, Math.max(0, (phaseIndex + 1) * 20));
     
     try {
       // 1. Update project phase and progress

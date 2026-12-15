@@ -5,7 +5,8 @@ import { useDatabase } from '../contexts/DatabaseContext';
 import { Project } from '../types';
 import { cn } from '../lib/utils';
 import { motion } from 'motion/react';
-import { ProjectModal, ProjectMonthlyConfig } from './ProjectModal';
+import { ProjectModal, ProjectMonthlyConfig, ProjectTemplateConfig } from './ProjectModal';
+import { applyTemplate } from '../lib/projectTemplates';
 import { supabase } from '../lib/supabase';
 
 const formatLastUpdated = (dateStr: string) => {
@@ -40,7 +41,7 @@ export const Projects = ({ onViewProject }: ProjectsProps) => {
 
   const [isProjectModalOpen, setIsProjectModalOpen] = React.useState(false);
 
-  const handleSave = async (p: Project, monthlyConfig?: ProjectMonthlyConfig) => {
+  const handleSave = async (p: Project, monthlyConfig?: ProjectMonthlyConfig, template?: ProjectTemplateConfig) => {
     try {
       const clientId = clients.find(c => c.name === p.client)?.id;
       if (!clientId) {
@@ -89,6 +90,14 @@ export const Projects = ({ onViewProject }: ProjectsProps) => {
          }
       }
       if (error) throw error;
+      if (template && proj) {
+        try {
+          await applyTemplate(proj.id, template.plan, template.assigneeId);
+        } catch (templateError) {
+          console.error(templateError);
+          alert('Het project is aangemaakt, maar het sjabloon is niet volledig toegepast. Kijk de taken en fases na in het project.');
+        }
+      }
       await refreshData();
       setIsProjectModalOpen(false);
     } catch (e) {

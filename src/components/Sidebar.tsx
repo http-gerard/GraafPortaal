@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Bell, LogOut, Menu, Settings, X } from 'lucide-react';
+import { Bell, LogOut, Menu, Search, Settings, X } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { cn } from '../lib/utils';
 import { agencyNavItems, clientNavItems, parentTab } from './navItems';
@@ -9,6 +9,7 @@ interface SidebarProps {
   activeTab: string;
   setActiveTab: (tab: string) => void;
   viewMode: 'agency' | 'client';
+  onSearch?: () => void;
 }
 
 const useSessionUser = () => {
@@ -82,7 +83,7 @@ const NavButton = ({ icon: Icon, label, active, count, onClick, expanded }: NavB
   </button>
 );
 
-export const Sidebar = ({ activeTab, setActiveTab, viewMode }: SidebarProps) => {
+export const Sidebar = ({ activeTab, setActiveTab, viewMode, onSearch }: SidebarProps) => {
   const navItems = viewMode === 'agency' ? agencyNavItems : clientNavItems;
   const currentTab = parentTab[activeTab] || activeTab;
   const user = useSessionUser();
@@ -124,9 +125,16 @@ export const Sidebar = ({ activeTab, setActiveTab, viewMode }: SidebarProps) => 
       {/* Mobiele balk */}
       <div className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-line bg-canvas px-4 lg:hidden">
         <img src="/logo.png" alt="Studio Graaf" className="h-6 object-contain" />
-        <button type="button" aria-label="Menu openen" aria-expanded={menuOpen} onClick={() => setMenuOpen(true)} className={cn(iconButton, '-mr-2')}>
-          <Menu size={20} aria-hidden />
-        </button>
+        <div className="-mr-2 flex">
+          {onSearch && (
+            <button type="button" aria-label="Zoeken" onClick={onSearch} className={iconButton}>
+              <Search size={20} aria-hidden />
+            </button>
+          )}
+          <button type="button" aria-label="Menu openen" aria-expanded={menuOpen} onClick={() => setMenuOpen(true)} className={iconButton}>
+            <Menu size={20} aria-hidden />
+          </button>
+        </div>
       </div>
 
       {menuOpen && <div className="fixed inset-0 z-40 bg-ink/50 lg:hidden" onClick={() => setMenuOpen(false)} />}
@@ -144,6 +152,22 @@ export const Sidebar = ({ activeTab, setActiveTab, viewMode }: SidebarProps) => 
             <X size={20} aria-hidden />
           </button>
         </div>
+
+        {onSearch && (
+          <button
+            type="button"
+            onClick={onSearch}
+            aria-keyshortcuts="Meta+K Control+K"
+            className={cn(
+              'mx-0.5 mb-3 hidden h-9 shrink-0 cursor-pointer items-center gap-2.5 rounded-control border border-line-strong bg-panel px-2.5 text-sm text-ink-muted transition-colors duration-150 hover:bg-hover lg:flex',
+              focusRing
+            )}
+          >
+            <Search size={16} aria-hidden />
+            Zoeken
+            <kbd className="ml-auto font-body text-xs text-ink-subtle">{/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘K' : 'Ctrl K'}</kbd>
+          </button>
+        )}
 
         <nav aria-label="Hoofdmenu" className="min-h-0 flex-1 space-y-0.5 overflow-y-auto p-0.5">
           {navItems.map(item => (

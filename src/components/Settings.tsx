@@ -24,6 +24,7 @@ import { motion } from 'motion/react';
 import { TeamMembers } from './TeamMembers';
 import { AiSettingsCard } from './AiSettingsCard';
 import { OneDriveSettingsCard } from './OneDriveSettingsCard';
+import { GranolaSettingsCard } from './GranolaSettingsCard';
 import { BufferSettingsCard } from './BufferSettingsCard';
 import { AccountManager } from './AccountManager';
 
@@ -362,6 +363,7 @@ export const Settings = ({ viewMode = 'agency' }: { viewMode?: 'agency' | 'clien
 
             <OneDriveSettingsCard />
             <BufferSettingsCard />
+            <GranolaSettingsCard />
 
             <AiSettingsCard />
             </>

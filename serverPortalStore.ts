@@ -180,6 +180,7 @@ export interface PortalStoreData {
   projectOneDriveShareLinks?: Record<string, string>;
   bufferClientChannels?: Record<string, string[]>; // clientId -> Buffer channelIds
   bufferPostReviews?: Record<string, BufferPostReview>; // bufferPostId -> review & comments
+  granolaProcessed?: Record<string, { taskCount: number; at: string }>; // Granola-notitie -> aangemaakte taken
   quoteBillitLinks: Record<string, string>;
   sharedNotes: SharedNote[];
   leaveEntries: LeaveEntry[];

@@ -5,6 +5,8 @@ import { useDatabase } from '../contexts/DatabaseContext';
 import { Project, ProjectStatus } from '../types';
 import { motion, AnimatePresence } from 'motion/react';
 import { MONTHLY_PRESETS } from '../lib/monthlyPresets';
+import { PROJECT_TEMPLATES, PlannedPhase, planTemplate, workingDaysBetween } from '../lib/projectTemplates';
+import { cn, formatDate } from '../lib/utils';
 
 export interface ProjectMonthlyConfig {
   enabled: boolean;
@@ -16,10 +18,15 @@ export interface ProjectMonthlyConfig {
   deliverables: string[];
 }
 
+export interface ProjectTemplateConfig {
+  plan: PlannedPhase[];
+  assigneeId?: string;
+}
+
 interface ProjectModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSave: (project: Project, monthlyConfig?: ProjectMonthlyConfig) => void;
+  onSave: (project: Project, monthlyConfig?: ProjectMonthlyConfig, template?: ProjectTemplateConfig) => void;
 }
 
 export const ProjectModal = ({ isOpen, onClose, onSave }: ProjectModalProps) => {
@@ -36,6 +43,23 @@ export const ProjectModal = ({ isOpen, onClose, onSave }: ProjectModalProps) => 
     deadline: '',
     team: teamMembers.length > 0 ? [teamMembers[0]] : [],
   });
+
+  const [templateId, setTemplateId] = React.useState('');
+  const [startDate, setStartDate] = React.useState(() => new Date().toLocaleDateString('sv-SE'));
+  const [templateAssigneeId, setTemplateAssigneeId] = React.useState('');
+
+  const template = PROJECT_TEMPLATES.find((t) => t.id === templateId);
+  const deadlineTooSoon = Boolean(
+    template && startDate && formData.deadline && workingDaysBetween(startDate, formData.deadline) < template.phases.length
+  );
+  const plan = template && startDate && !deadlineTooSoon ? planTemplate(template, startDate, formData.deadline) : undefined;
+  const taskCount = plan?.reduce((sum, phase) => sum + phase.tasks.length, 0) || 0;
+
+  const chooseTemplate = (id: string) => {
+    setTemplateId(id);
+    const next = PROJECT_TEMPLATES.find((t) => t.id === id);
+    if (next) setFormData((prev) => ({ ...prev, category: next.category }));
+  };
 
   const [monthlyEnabled, setMonthlyEnabled] = React.useState(false);
   const [monthlyTitle, setMonthlyTitle] = React.useState('Hosting & Onderhoud');
@@ -57,6 +81,7 @@ export const ProjectModal = ({ isOpen, onClose, onSave }: ProjectModalProps) => 
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (template && !plan) return;
     const monthlyConfig: ProjectMonthlyConfig | undefined = monthlyEnabled && monthlyTitle.trim()
       ? {
           enabled: true,
@@ -74,10 +99,13 @@ export const ProjectModal = ({ isOpen, onClose, onSave }: ProjectModalProps) => 
         ...formData,
         id: `PRJ-${Math.floor(Math.random() * 10000)}`,
         lastUpdated: 'Zojuist',
+        ...(plan && { phase: plan[0].name, deadline: plan[plan.length - 1].endDate }),
       } as Project,
-      monthlyConfig
+      monthlyConfig,
+      plan && { plan, assigneeId: templateAssigneeId || undefined }
     );
     setMonthlyEnabled(false);
+    setTemplateId('');
     onClose();
   };
 
@@ -116,6 +144,26 @@ export const ProjectModal = ({ isOpen, onClose, onSave }: ProjectModalProps) => 
 
         <form className="flex-1 overflow-y-auto min-h-0 flex flex-col" onSubmit={handleSubmit}>
           <div className="p-6 space-y-6">
+          <fieldset className="space-y-2">
+            <legend className="text-xs font-semibold text-ink-muted">Sjabloon</legend>
+            <div className="flex flex-wrap gap-2">
+              {[{ id: '', label: 'Leeg project' }, ...PROJECT_TEMPLATES].map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  aria-pressed={templateId === t.id}
+                  onClick={() => chooseTemplate(t.id)}
+                  className={cn(
+                    'min-h-11 sm:min-h-9 px-3.5 py-1.5 rounded-control border text-sm font-medium transition-colors cursor-pointer',
+                    templateId === t.id ? 'border-ink bg-selected text-ink' : 'border-line-strong text-ink-muted hover:bg-hover'
+                  )}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+          </fieldset>
+
           <div className="space-y-2">
             <label className="text-xs font-semibold text-ink-muted flex items-center gap-2">
               <Briefcase size={12} className="text-ink" />
@@ -196,6 +244,19 @@ export const ProjectModal = ({ isOpen, onClose, onSave }: ProjectModalProps) => 
                 ))}
               </select>
             </div>
+            {template ? (
+            <div className="space-y-2">
+              <label htmlFor="project-start" className="text-xs font-semibold text-ink-muted">Startdatum</label>
+              <input
+                id="project-start"
+                type="date"
+                required
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
+                className="w-full rounded-control min-h-11 px-3 py-1.5 sm:min-h-9 text-sm border border-line-strong bg-panel outline-none focus:border-ink focus:ring-2 focus:ring-ink/15"
+              />
+            </div>
+            ) : (
             <div className="space-y-2">
               <label className="text-xs font-semibold text-ink-muted">Projectfase</label>
               <select 
@@ -208,6 +269,7 @@ export const ProjectModal = ({ isOpen, onClose, onSave }: ProjectModalProps) => 
                 ))}
               </select>
             </div>
+            )}
             <div className="space-y-2">
               <label className="text-xs font-semibold text-ink-muted flex items-center gap-1.5">
                 <Calendar size={12} className="text-ink" />
@@ -221,6 +283,61 @@ export const ProjectModal = ({ isOpen, onClose, onSave }: ProjectModalProps) => 
               />
             </div>
           </div>
+
+          {template && (
+            <section className="rounded-card border border-line overflow-hidden">
+              <header className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-b border-line">
+                <h3 className="text-sm font-semibold text-ink">
+                  Planning{plan && ` · ${plan.length} fases, ${taskCount} taken`}
+                </h3>
+                <label className="flex items-center gap-2 text-xs text-ink-muted">
+                  Interne taken voor
+                  <select
+                    value={templateAssigneeId}
+                    onChange={(e) => setTemplateAssigneeId(e.target.value)}
+                    className="rounded-control min-h-11 px-2 sm:min-h-8 text-sm text-ink border border-line-strong bg-panel outline-none focus:border-ink focus:ring-2 focus:ring-ink/15"
+                  >
+                    <option value="">Niemand</option>
+                    {teamMembers.map((m) => (
+                      <option key={m.id} value={m.id}>{m.name}</option>
+                    ))}
+                  </select>
+                </label>
+              </header>
+              {deadlineTooSoon && (
+                <p role="alert" className="px-4 py-3 text-sm text-danger">
+                  De deadline ligt te dicht bij de startdatum voor dit sjabloon. Kies een latere deadline of laat ze leeg.
+                </p>
+              )}
+              {plan && (
+                <ol className="divide-y divide-line">
+                  {plan.map((phase) => (
+                    <li key={phase.name}>
+                      <details>
+                        <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-3 px-4 py-2 text-sm hover:bg-hover">
+                          <span className="font-medium text-ink">{phase.name}</span>
+                          <span className="text-xs text-ink-muted tabular-nums">
+                            {phase.tasks.length} taken · tot {formatDate(phase.endDate)}
+                          </span>
+                        </summary>
+                        <ul className="px-4 pb-3 space-y-1.5">
+                          {phase.tasks.map((task) => (
+                            <li key={task.name} className="flex justify-between gap-3 text-xs text-ink-muted">
+                              <span>
+                                {task.name}
+                                {task.type === 'Extern' && <span className="text-ink-subtle"> · voor de klant</span>}
+                              </span>
+                              <span className="shrink-0 tabular-nums">{formatDate(task.dueDate)}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </details>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </section>
+          )}
 
           {/* Optioneel maandelijks vervolgtraject direct koppelen */}
           <div className="rounded-card border border-line bg-canvas p-5 space-y-4">

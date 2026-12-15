@@ -32,6 +32,7 @@ import {
   initCloudStateSync,
   syncSettingsToCloud,
 } from "./serverPortalStore";
+import { registerGranolaRoutes } from "./serverGranola";
 
 
 dotenv.config();
@@ -469,7 +470,7 @@ app.post("/api/quotes/:quoteId/launch-project", async (req, res) => {
           name: projectName,
           description: quote.projectSummary || `Opstart vanuit getekende offerte ${quote.quoteNumber || ""}`.trim(),
           client_id: clientId,
-          status: "Actief",
+          status: "Open",
           progress: 0,
           category,
         }])
@@ -711,7 +712,7 @@ const SETTINGS_FILE = path.join(process.cwd(), 'app_settings.json');
 
 // Never expose raw secret keys in general settings endpoint
 function withoutSecrets(settings: any) {
-  const { ai_anthropic_api_key, ai_gemini_api_key, onedrive_client_secret, buffer_api_key, teamleader_tokens, ...safe } = settings;
+  const { ai_anthropic_api_key, ai_gemini_api_key, onedrive_client_secret, buffer_api_key, teamleader_tokens, granola_api_keys, ...safe } = settings;
   return safe;
 }
 
@@ -1834,13 +1835,13 @@ app.post("/api/ai/test", async (_req, res) => {
           "content-type": "application/json",
         },
         body: JSON.stringify({
-          model: "claude-sonnet-4-20250514",
+          model: "claude-sonnet-4-6",
           max_tokens: 40,
           messages: [{ role: "user", content: "Antwoord met één woord: OK" }],
         }),
       });
       if (resp.ok) {
-        return res.json({ success: true, provider: "claude", model: "claude-sonnet-4-20250514", message: "Verbinding met Claude (Anthropic) werkt perfect!" });
+        return res.json({ success: true, provider: "claude", model: "claude-sonnet-4-6", message: "Verbinding met Claude (Anthropic) werkt perfect!" });
       }
       const errTxt = await resp.text();
       return res.status(400).json({ success: false, provider: "claude", error: `Claude API fout (${resp.status}): ${errTxt.slice(0, 180)}` });
@@ -1930,7 +1931,7 @@ ${JSON.stringify(compactSlides, null, 2)}`;
           "content-type": "application/json",
         },
         body: JSON.stringify({
-          model: "claude-sonnet-4-20250514",
+          model: "claude-sonnet-4-6",
           max_tokens: 3000,
           system: STUDIO_GRAAF_SKILL_SYSTEM_PROMPT,
           messages,
@@ -2252,6 +2253,21 @@ app.post("/api/portal/project-phases/:projectId", (req, res) => {
     projectPhases: { ...s.projectPhases, [projectId]: phases },
   }));
   res.json({ success: true, phases: next.projectPhases[projectId] });
+});
+
+/** Fases en taakindeling van een projectsjabloon in één keer bewaren. */
+app.post("/api/portal/project-template/:projectId", (req, res) => {
+  const { projectId } = req.params;
+  const { phases, taskPhases } = req.body || {};
+  if (!Array.isArray(phases) || !taskPhases || typeof taskPhases !== "object") {
+    return res.status(400).json({ success: false, error: "Fases of taken ontbreken" });
+  }
+  updatePortalStore((s) => ({
+    ...s,
+    projectPhases: { ...s.projectPhases, [projectId]: phases },
+    taskPhases: { ...s.taskPhases, ...taskPhases },
+  }));
+  res.json({ success: true });
 });
 
 app.post("/api/portal/project-staging/:projectId", (req, res) => {
@@ -3612,6 +3628,13 @@ function writeAppSettingsSafe(patch: Record<string, any>) {
   syncSettingsToCloud(next);
   return next;
 }
+
+registerGranolaRoutes(app, {
+  readSettings: readAppSettingsSafe,
+  writeSettings: writeAppSettingsSafe,
+  getAiConfig: getEffectiveAiConfig,
+  parseJson: extractJsonObject,
+});
 
 function getBufferConfig() {
   const s = readAppSettingsSafe();

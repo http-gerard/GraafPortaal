@@ -31,7 +31,12 @@ function generateUUID() {
   });
 }
 
-export default function App() {
+interface AppProps {
+  openQuoteId?: string | null;
+  onQuoteOpened?: () => void;
+}
+
+export default function App({ openQuoteId, onQuoteOpened }: AppProps) {
   // Load saved quotes list or initial mock quotes
   const [quotes, setQuotes] = useState<QuoteData[]>([]);
   const [isLoaded, setIsLoaded] = useState(false);
@@ -193,6 +198,15 @@ export default function App() {
     setCurrentQuoteId(id);
     setActiveTab(targetTab);
   };
+
+  // Offerte openen die elders (zoekbalk) gekozen is, zodra de lijst geladen is
+  useEffect(() => {
+    if (!openQuoteId || !isLoaded) return;
+    const quote = quotes.find(q => q.id === openQuoteId);
+    if (quote) handleSelectQuote(quote.id, quote.digitalSignature || quote.status === 'akkoord' ? 'preview' : 'builder');
+    else showToast('Deze offerte kon niet geopend worden.');
+    onQuoteOpened?.();
+  }, [openQuoteId, isLoaded]);
 
   const handleCreateQuote = (title: string, client: ClientInfo) => {
     const newQuoteNumber = `SG-2026-${String(quotes.length + 84).padStart(3, '0')}`;

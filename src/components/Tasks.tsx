@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Plus, CheckCircle, Clock, Circle, MoreHorizontal, Filter, SortAsc, X, Info, ChevronRight, Users, User, UserCircle, PlusCircle, Trash2, Edit2 } from 'lucide-react';
+import { Plus, CheckCircle, Clock, Circle, MoreHorizontal, Filter, SortAsc, X, Info, ChevronRight, Users, User, UserCircle, PlusCircle, Trash2, Edit2, NotebookPen } from 'lucide-react';
 import { Card, Badge, Button } from './UI';
 import { useDatabase } from '../contexts/DatabaseContext';
 import { supabase } from '../lib/supabase';
@@ -12,11 +12,13 @@ import { fetchPortalState } from '../lib/portalApi';
 export const Tasks = ({ 
   onNavigateToProject, 
   onNavigateToClient,
-  onAddTask
+  onAddTask,
+  onFromMeeting
 }: { 
   onNavigateToProject: (id: string) => void, 
   onNavigateToClient: (id: string) => void,
-  onAddTask?: () => void
+  onAddTask?: () => void,
+  onFromMeeting?: () => void
 }) => {
   const { tasks: dbTasks, projects, clients, teamMembers, refreshData } = useDatabase();
   const [taskType, setTaskType] = React.useState<'Alle' | 'Extern' | 'Intern'>('Alle');
@@ -222,12 +224,20 @@ export const Tasks = ({
             </p>
           </div>
         </div>
-        {onAddTask && (
-          <Button onClick={onAddTask} className="gap-3">
-            <Plus size={16} />
-            Nieuwe taak
-          </Button>
-        )}
+        <div className="flex flex-wrap gap-2">
+          {onFromMeeting && (
+            <Button variant="secondary" onClick={onFromMeeting} className="gap-2">
+              <NotebookPen size={16} />
+              Uit meeting
+            </Button>
+          )}
+          {onAddTask && (
+            <Button onClick={onAddTask} className="gap-3">
+              <Plus size={16} />
+              Nieuwe taak
+            </Button>
+          )}
+        </div>
       </header>
 
       <section>

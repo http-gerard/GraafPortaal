@@ -14,6 +14,8 @@ import { motion, AnimatePresence } from 'motion/react';
 import { Plus } from 'lucide-react';
 import { Button } from './components/UI';
 import { Sidebar } from './components/Sidebar';
+import { GlobalSearch, SearchKind } from './components/GlobalSearch';
+import { MeetingActions } from './components/MeetingActions';
 import { Dashboard } from './components/Dashboard';
 import { Tasks } from './components/Tasks';
 import { Clients } from './components/Clients';
@@ -149,6 +151,23 @@ export default function App() {
     setActiveTab('client-details');
   };
 
+  // Ticket of offerte die via de zoekbalk meteen moet openen
+  const [openTicketId, setOpenTicketId] = React.useState<string | null>(null);
+  const [openQuoteId, setOpenQuoteId] = React.useState<string | null>(null);
+  const [isSearchOpen, setIsSearchOpen] = React.useState(false);
+
+  const handleSearchSelect = (kind: SearchKind, id: string) => {
+    if (kind === 'client') return handleViewClient(id);
+    if (kind === 'project') return handleViewProject(id);
+    if (kind === 'ticket') {
+      setOpenTicketId(id);
+      setActiveTab('tickets');
+    } else {
+      setOpenQuoteId(id);
+      setActiveTab('offertes');
+    }
+  };
+
   const handleNavigateToMonthly = () => {
     try {
       sessionStorage.setItem('graaf_intern_subtab', 'monthly');
@@ -200,7 +219,7 @@ export default function App() {
       case 'agenda':
         return <Agenda />;
       case 'offertes':
-        return <OffertoolApp />;
+        return <OffertoolApp openQuoteId={openQuoteId} onQuoteOpened={() => setOpenQuoteId(null)} />;
       case 'project-details':
         return (
           <ProjectDetails 
@@ -213,11 +232,13 @@ export default function App() {
           />
         );
       case 'tasks':
-        return <Tasks onNavigateToProject={handleViewProject} onNavigateToClient={handleViewClient} onAddTask={() => setIsTaskModalOpen(true)} />;
+        return <Tasks onNavigateToProject={handleViewProject} onNavigateToClient={handleViewClient} onAddTask={() => setIsTaskModalOpen(true)} onFromMeeting={() => setActiveTab('meeting-actions')} />;
+      case 'meeting-actions':
+        return <MeetingActions onBack={() => setActiveTab('tasks')} onOpenSettings={() => setActiveTab('settings')} />;
       case 'intern':
         return <InternalHub onNavigateToClient={handleViewClient} onNavigateToProject={handleViewProject} />;
       case 'tickets':
-        return <TicketOverview />;
+        return <TicketOverview openTicketId={openTicketId} onTicketOpened={() => setOpenTicketId(null)} />;
       case 'balance':
         return <InternalHub initialSubTab="balance" onNavigateToClient={handleViewClient} onNavigateToProject={handleViewProject} />;
       case 'btw':
@@ -287,7 +308,8 @@ export default function App() {
   return (
     <DatabaseProvider>
       <div className="min-h-screen bg-panel font-body text-ink lg:flex">
-      <Sidebar activeTab={activeTab} setActiveTab={setActiveTab} viewMode={viewMode} />
+      <Sidebar activeTab={activeTab} setActiveTab={setActiveTab} viewMode={viewMode} onSearch={viewMode === 'agency' ? () => setIsSearchOpen(true) : undefined} />
+      {viewMode === 'agency' && <GlobalSearch open={isSearchOpen} onOpenChange={setIsSearchOpen} onSelect={handleSearchSelect} />}
 
       <main className="flex min-h-screen min-w-0 flex-1 flex-col">
         <div className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-8 lg:py-10">

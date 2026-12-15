@@ -21,7 +21,12 @@ import { TicketModal } from './TicketModal';
 import { TicketCreditPanel } from './TicketCreditPanel';
 import { TicketCreditAccount, fetchPortalState } from '../lib/portalApi';
 
-export const TicketOverview = () => {
+interface TicketOverviewProps {
+  openTicketId?: string | null;
+  onTicketOpened?: () => void;
+}
+
+export const TicketOverview = ({ openTicketId, onTicketOpened }: TicketOverviewProps) => {
   const { tickets: dbTickets, clients, refreshData } = useDatabase();
 
   const [tickets, setTickets] = React.useState<Ticket[]>(dbTickets);
@@ -127,6 +132,13 @@ export const TicketOverview = () => {
     setSelectedTicket(ticket || null);
     setIsModalOpen(true);
   };
+
+  React.useEffect(() => {
+    const ticket = openTicketId && dbTickets.find((t) => t.id === openTicketId);
+    if (!ticket) return;
+    handleOpenModal(ticket);
+    onTicketOpened?.();
+  }, [openTicketId, dbTickets]);
 
   const handleCloseModal = () => {
     setIsModalOpen(false);
