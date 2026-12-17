@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { fetchLiveAnalytics } from '../services/telemetryService';
+import { formatSignedAt } from '../utils/signature';
 import { QuoteData } from '../types';
 import { Activity, Clock, CheckCircle, Mail, Eye, PenTool, Receipt, Smartphone, Users, Zap, Timer, ChevronDown } from 'lucide-react';
 import { cn } from '../../lib/utils';
@@ -43,7 +44,7 @@ export const ActivityView: React.FC<ActivityViewProps> = ({ quote }) => {
   if (quote.digitalSignature) {
     events.push({
       id: 'signed',
-      timestamp: quote.digitalSignature.signedAt,
+      timestamp: formatSignedAt(quote.digitalSignature.signedAt),
       action: `Digitaal ondertekend door ${quote.digitalSignature.signedBy}`,
       icon: <CheckCircle className="w-4 h-4" />,
       color: 'bg-success-soft text-success'

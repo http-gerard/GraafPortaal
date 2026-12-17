@@ -2,6 +2,7 @@ import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { QuoteData } from '../types';
 import { STUDIO_GRAAF_LOGO_BASE64, STUDIO_GRAAF_LOGO_RATIO } from '../assets/logoBase64';
+import { formatSignedAt } from '../utils/signature';
 
 export const cleanCategoryName = (name?: string): string => {
   if (!name) return '';
@@ -394,141 +395,7 @@ export const generatePdfDocument = async (quote: QuoteData): Promise<void> => {
   currentY += summaryBoxH + 8;
 
   // ----------------------------------------------------
-  // SECTION 2: STRATEGISCHE AANPAK & MEERWAARDE (AFTER PRICING)
-  // ----------------------------------------------------
-  if (activeCategories.length > 0) {
-    if (currentY > pageHeight - 50) {
-      doc.addPage();
-      renderHeader(false);
-      currentY = 32;
-    }
-
-    // Section Header
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(10.5);
-    doc.setTextColor(24, 26, 32);
-    doc.text('Strategische Aanpak & Toegevoegde Waarde', margin, currentY);
-
-    // Decorative underline
-    doc.setFillColor(193, 237, 0);
-    doc.rect(margin, currentY + 1.5, 24, 0.8, 'F');
-    currentY += 6;
-
-    activeCategories.forEach((cat) => {
-      const cleanName = cleanCategoryName(cat.name);
-
-      // Check page break safety
-      if (currentY > pageHeight - 45) {
-        doc.addPage();
-        renderHeader(false);
-        currentY = 32;
-      }
-
-      // Category Card Box
-      doc.setFillColor(248, 250, 252);
-      doc.roundedRect(margin, currentY, pageWidth - (margin * 2), 6.8, 1.2, 1.2, 'F');
-
-      // Category color pip
-      doc.setFillColor(123, 104, 238); // Brand Purple #7b68ee
-      doc.circle(margin + 4, currentY + 3.4, 1.5, 'F');
-
-      // Category Title (Clean & Single Line)
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(9);
-      doc.setTextColor(24, 26, 32);
-      doc.text(cleanName, margin + 8, currentY + 4.6);
-
-      currentY += 9.5;
-
-      // Description text
-      if (cat.valueProposition?.description) {
-        doc.setFont('helvetica', 'normal');
-        doc.setFontSize(8);
-        doc.setTextColor(51, 65, 85);
-        const splitDesc = doc.splitTextToSize(cat.valueProposition.description, pageWidth - (margin * 2) - 6);
-        doc.text(splitDesc, margin + 3, currentY);
-        currentY += (splitDesc.length * 3.8) + 2;
-      }
-
-      // Business Impact Bullets with clean vector checkmarks
-      if (cat.valueProposition?.businessImpacts && cat.valueProposition.businessImpacts.length > 0) {
-        cat.valueProposition.businessImpacts.slice(0, 3).forEach((impact) => {
-          // Draw crisp emerald vector checkmark
-          doc.setDrawColor(16, 185, 129); // Emerald
-          doc.setLineWidth(0.4);
-          doc.line(margin + 3.5, currentY - 0.8, margin + 4.5, currentY + 0.2);
-          doc.line(margin + 4.5, currentY + 0.2, margin + 6.2, currentY - 1.8);
-
-          doc.setFont('helvetica', 'normal');
-          doc.setFontSize(7.5);
-          doc.setTextColor(71, 85, 105);
-          doc.text(impact, margin + 8, currentY);
-          currentY += 3.8;
-        });
-      }
-
-      currentY += 3;
-    });
-
-    currentY += 2;
-  }
-
-  // ----------------------------------------------------
-  // SECTION 2B: PROJECTPLANNING & FASERING (IF PRESENT)
-  // ----------------------------------------------------
-  if (quote.timelinePhases && quote.timelinePhases.length > 0) {
-    if (currentY > pageHeight - 50) {
-      doc.addPage();
-      renderHeader(false);
-      currentY = 32;
-    }
-
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(10.5);
-    doc.setTextColor(24, 26, 32);
-    doc.text('Projectplanning & Fasering', margin, currentY);
-
-    doc.setFillColor(193, 237, 0);
-    doc.rect(margin, currentY + 1.5, 24, 0.8, 'F');
-    currentY += 6;
-
-    quote.timelinePhases.forEach((phase, idx) => {
-      if (currentY > pageHeight - 25) {
-        doc.addPage();
-        renderHeader(false);
-        currentY = 32;
-      }
-
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(8);
-      doc.setTextColor(123, 104, 238);
-      doc.text(`${idx + 1}. ${phase.title || 'Fase'}`, margin + 2, currentY);
-
-      if (phase.duration) {
-        doc.setFont('helvetica', 'bold');
-        doc.setFontSize(7.5);
-        doc.setTextColor(100, 116, 139);
-        doc.text(phase.duration, pageWidth - margin, currentY, { align: 'right' });
-      }
-      currentY += 3.8;
-
-      if (phase.description) {
-        doc.setFont('helvetica', 'normal');
-        doc.setFontSize(7.5);
-        doc.setTextColor(71, 85, 105);
-        const splitPhaseDesc = doc.splitTextToSize(phase.description, pageWidth - (margin * 2) - 4);
-        doc.text(splitPhaseDesc, margin + 2, currentY);
-        currentY += (splitPhaseDesc.length * 3.5) + 2.5;
-      } else {
-        currentY += 1.5;
-      }
-    });
-
-    currentY += 3;
-  }
-
-  // ----------------------------------------------------
-  // SECTION 3: AKKOORDVERKLARING & HANDTEKENINGEN
+  // SECTION 2: AKKOORDVERKLARING & HANDTEKENINGEN
   // ----------------------------------------------------
   if (currentY > pageHeight - 48) {
     doc.addPage();
@@ -590,13 +457,13 @@ export const generatePdfDocument = async (quote: QuoteData): Promise<void> => {
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(7.5);
     doc.setTextColor(16, 185, 129);
-    doc.text('✓ DIGITAAL ONDERTEKEND', clientSigX + 4, currentY + 9.5);
+    doc.text('DIGITAAL ONDERTEKEND', clientSigX + 4, currentY + 9.5);
 
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(7.5);
     doc.setTextColor(51, 65, 85);
     doc.text(`Ondertekenaar: ${quote.digitalSignature.signedBy} (${quote.digitalSignature.jobTitle || 'Zaakvoerder'})`, clientSigX + 4, currentY + 14);
-    doc.text(`Datum & Tijd: ${quote.digitalSignature.signedAt}`, clientSigX + 4, currentY + 18);
+    doc.text(`Datum & Tijd: ${formatSignedAt(quote.digitalSignature.signedAt)}`, clientSigX + 4, currentY + 18);
     doc.text(`E-mail: ${quote.digitalSignature.email}`, clientSigX + 4, currentY + 22);
     
     // Add the visual drawn signature if it exists

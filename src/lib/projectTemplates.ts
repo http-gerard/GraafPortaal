@@ -1,5 +1,6 @@
 import { supabase } from './supabase';
-import type { ProjectPhaseItem } from './portalApi';
+import { saveTaskClients, type ProjectPhaseItem } from './portalApi';
+import { ANY_CLIENT } from './taskAssignee';
 
 /**
  * Projectsjablonen. `days` is de duur van een fase en `day` de deadline van een
@@ -243,4 +244,7 @@ export async function applyTemplate(projectId: string, plan: PlannedPhase[], ass
     body: JSON.stringify({ phases, taskPhases }),
   });
   if (!res.ok) throw new Error('Kon de projectfases niet opslaan');
+
+  // Externe taken uit een sjabloon zijn altijd voor de klant
+  await saveTaskClients(Object.fromEntries(tasks.filter((t) => t.type === 'Extern').map((t) => [t.id, ANY_CLIENT])));
 }

@@ -21,7 +21,7 @@ const FILE_STREAM = /^\/onedrive\/file\/([^/]+)\/stream$/;
 // Bereikbaar zonder login: de offertelink voor prospects en de Teamleader-terugkeer (die controleert `state`).
 const PUBLIC_ROUTES: [string, RegExp][] = [
   ["GET", /^\/health$/],
-  ["GET", new RegExp(`^/quotes/${UUID}$`)],
+  ["GET", new RegExp(`^/quotes/${UUID}(?:/presentation)?$`)],
   ["POST", /^\/analytics\/track$/],
   ["POST", /^\/signature\/notify$/],
   ["GET", /^\/teamleader\/callback$/],

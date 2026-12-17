@@ -84,6 +84,20 @@ export const ClientPortal = ({ onViewProject, onViewAllProjects, clientId }: Cli
     t => t.type === 'Extern' && (clientProjectNames.includes(t.project) || clientProjectIds.includes(t.project)) && t.status !== 'Afgerond' && t.status !== 'Klaar'
   );
 
+  // Gérard krijgt een mail; mislukt die, dan staat het ticket nog altijd in het portaal
+  const notifyTicket = (type: 'ticket_created' | 'ticket_updated', ticketData: any) =>
+    fetch('/api/portal/notify-event', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        type,
+        clientName,
+        title: ticketData.title,
+        description: ticketData.description || '',
+        ticketType: ticketData.type,
+      }),
+    }).catch(() => {});
+
   const handleLogTicket = async (ticketData: any) => {
     if (selectedTicket) {
       const { error } = await supabase
@@ -98,6 +112,7 @@ export const ClientPortal = ({ onViewProject, onViewAllProjects, clientId }: Cli
       if (error) throw error;
       setTickets(prev => prev.map(t => t.id === selectedTicket.id ? { ...t, ...ticketData } : t));
       refreshData();
+      notifyTicket('ticket_updated', ticketData);
     } else {
       const { data, error } = await supabase
         .from('tickets')
@@ -123,17 +138,7 @@ export const ClientPortal = ({ onViewProject, onViewAllProjects, clientId }: Cli
         };
         setTickets(prev => [ticket, ...prev]);
         refreshData();
-        // Notify Studio Graaf internally via SMTP if configured
-        fetch('/api/portal/notify-event', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            type: 'ticket_created',
-            clientName,
-            title: ticketData.title,
-            description: ticketData.description || '',
-          }),
-        }).catch(() => {});
+        notifyTicket('ticket_created', ticketData);
       }
     }
   };

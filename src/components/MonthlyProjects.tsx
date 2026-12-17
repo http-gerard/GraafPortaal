@@ -26,6 +26,8 @@ import {
   formatEuro,
 } from '../lib/portalApi';
 import { MONTHLY_PRESETS } from '../lib/monthlyPresets';
+import { localToday, retainerEnd, retainerEndDate, retainerTerm } from '../lib/retainers';
+import { cn } from '../lib/utils';
 import { useDatabase } from '../contexts/DatabaseContext';
 
 interface MonthlyProjectsProps {
@@ -61,6 +63,10 @@ export const MonthlyProjects: React.FC<MonthlyProjectsProps> = ({
   const [owner, setOwner] = React.useState('Gérard');
   const [deliverablesText, setDeliverablesText] = React.useState(MONTHLY_PRESETS[0].tasks.join('\n'));
   const [creating, setCreating] = React.useState(false);
+  const [startDate, setStartDate] = React.useState(localToday);
+  // Volgt de minimumduur, tot je zelf een datum kiest
+  const [customEnd, setCustomEnd] = React.useState<string | null>(null);
+  const endDate = customEnd ?? retainerEndDate(startDate || localToday(), Number(minMonths) || 0);
 
   const flash = (msg: string) => {
     setToast(msg);
@@ -172,6 +178,8 @@ export const MonthlyProjects: React.FC<MonthlyProjectsProps> = ({
           monthlyAmount: Number(monthlyAmount.replace(',', '.')) || 0,
           billingCycle,
           minMonths: Number(minMonths) || 0,
+          startDate: startDate || localToday(),
+          endDate,
           owner,
           status: 'Actief',
           deliverables: delivs,
@@ -181,6 +189,7 @@ export const MonthlyProjects: React.FC<MonthlyProjectsProps> = ({
       if (data.success) {
         setProjects(data.monthlyProjects || []);
         setSelectedClientId('');
+        setCustomEnd(null);
         setShowAddForm(false);
         flash(`Maandelijks traject gekoppeld aan ${selectedClientObj.name}.`);
       }
@@ -199,11 +208,11 @@ export const MonthlyProjects: React.FC<MonthlyProjectsProps> = ({
     if (data.success) setProjects(data.monthlyProjects || []);
   };
 
-  const handleStatusChange = async (mpId: string, status: MonthlyProject['status']) => {
+  const handleUpdate = async (mpId: string, patch: Partial<MonthlyProject>) => {
     const res = await fetch(`/api/portal/monthly-projects/${mpId}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ status }),
+      body: JSON.stringify(patch),
     });
     const data = await res.json();
     if (data.success) setProjects(data.monthlyProjects || []);
@@ -217,6 +226,13 @@ export const MonthlyProjects: React.FC<MonthlyProjectsProps> = ({
   };
 
   const activeProjects = projects.filter((p) => p.status === 'Actief');
+  const today = localToday();
+  const endingSoon = activeProjects.filter((p) => retainerTerm(retainerEnd(p), today).tone !== 'neutral');
+  // Wat eerst afloopt staat bovenaan; opgezegd en gepauzeerd onderaan
+  const sortedProjects = [...projects].sort((a, b) => {
+    const key = (p: MonthlyProject) => `${p.status === 'Actief' ? 0 : 1}${retainerEnd(p) || '9999'}`;
+    return key(a).localeCompare(key(b));
+  });
   const totalMRR = activeProjects.reduce((sum, p) => sum + (Number(p.monthlyAmount) || 0), 0);
   const totalARR = totalMRR * 12;
 
@@ -273,7 +289,7 @@ export const MonthlyProjects: React.FC<MonthlyProjectsProps> = ({
         <Card className="p-5 border border-line">
           <div className="text-xs font-semibold text-ink-subtle">Actieve Retainers</div>
           <div className="text-2xl font-semibold text-ink mt-1">{activeProjects.length}</div>
-          <div className="text-xs text-ink-subtle mt-1">{projects.length} totaal gekoppeld</div>
+          <div className="text-xs text-ink-subtle mt-1">{endingSoon.length > 0 ? `${endingSoon.length} afgelopen of bijna afgelopen` : `${projects.length} totaal gekoppeld`}</div>
         </Card>
         <Card className="p-5 border border-line bg-ink text-white">
           <div className="text-xs font-semibold text-accent">Maandelijkse Omzet (MRR)</div>
@@ -444,6 +460,31 @@ export const MonthlyProjects: React.FC<MonthlyProjectsProps> = ({
               </div>
             </div>
 
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="retainer-start" className="text-xs font-semibold text-ink-subtle">Startdatum</label>
+                <input
+                  id="retainer-start"
+                  required
+                  type="date"
+                  value={startDate}
+                  onChange={(e) => setStartDate(e.target.value)}
+                  className="mt-1 w-full rounded-control px-3 min-h-11 py-1.5 sm:min-h-9 text-sm border border-line-strong bg-panel outline-none focus:border-ink focus:ring-2 focus:ring-ink/15"
+                />
+              </div>
+              <div>
+                <label htmlFor="retainer-end" className="text-xs font-semibold text-ink-subtle">Einddatum (leeg = doorlopend)</label>
+                <input
+                  id="retainer-end"
+                  type="date"
+                  min={startDate}
+                  value={endDate}
+                  onChange={(e) => setCustomEnd(e.target.value)}
+                  className="mt-1 w-full rounded-control px-3 min-h-11 py-1.5 sm:min-h-9 text-sm border border-line-strong bg-panel outline-none focus:border-ink focus:ring-2 focus:ring-ink/15"
+                />
+              </div>
+            </div>
+
             <div>
               <label className="text-xs font-semibold text-ink-subtle">Maandelijkse taken / deliverables (1 per regel)</label>
               <textarea
@@ -500,7 +541,9 @@ export const MonthlyProjects: React.FC<MonthlyProjectsProps> = ({
         </Card>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          {projects.map((mp) => {
+          {sortedProjects.map((mp) => {
+            const end = retainerEnd(mp);
+            const term = retainerTerm(end, today);
             const doneIds = mp.completedByMonth?.[monthKey] || [];
             const totalDel = mp.deliverables?.length || 0;
             const latestBillit = getLatestBillitForClient(mp.billitMatchName || mp.clientName);
@@ -584,7 +627,7 @@ export const MonthlyProjects: React.FC<MonthlyProjectsProps> = ({
                     <div className="flex items-center gap-1.5">
                       <select
                         value={mp.status}
-                        onChange={(e) => handleStatusChange(mp.id, e.target.value as MonthlyProject['status'])}
+                        onChange={(e) => handleUpdate(mp.id, { status: e.target.value as MonthlyProject['status'] })}
                         className="rounded-control px-2 py-1 text-xs border border-line-strong bg-panel outline-none focus:border-ink focus:ring-2 focus:ring-ink/15"
                       >
                         <option value="Actief">Actief</option>
@@ -598,6 +641,38 @@ export const MonthlyProjects: React.FC<MonthlyProjectsProps> = ({
                         <Trash2 size={14} />
                       </button>
                     </div>
+                  </div>
+
+                  {/* Looptijd: opslaan bij verlaten van het veld, niet bij elke toets */}
+                  <div className="flex flex-wrap items-end gap-3">
+                    {([['startDate', 'Start', mp.startDate], ['endDate', 'Einde', end]] as const).map(([field, label, value]) => (
+                      <label key={field} className="text-xs font-semibold text-ink-subtle">
+                        {label}
+                        <input
+                          key={value}
+                          type="date"
+                          defaultValue={value}
+                          onBlur={(e) => {
+                            const next = e.target.value;
+                            if (next === value || (!next && field === 'startDate')) return;
+                            handleUpdate(mp.id, { [field]: next });
+                          }}
+                          className="block mt-1 min-h-11 px-3 py-1.5 sm:min-h-9 rounded-control text-sm font-normal text-ink border border-line-strong bg-panel outline-none focus:border-ink focus:ring-2 focus:ring-ink/15"
+                        />
+                      </label>
+                    ))}
+                    <span
+                      className={cn(
+                        'inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs font-semibold sm:mb-1.5',
+                        mp.status !== 'Actief' || term.tone === 'neutral'
+                          ? 'bg-hover text-ink-muted'
+                          : term.tone === 'warning'
+                          ? 'bg-warning-soft text-warning'
+                          : 'bg-danger-soft text-danger'
+                      )}
+                    >
+                      <Clock size={12} /> {term.label}
+                    </span>
                   </div>
 
                   {/* Live Billit Status Strip */}

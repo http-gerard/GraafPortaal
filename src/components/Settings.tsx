@@ -27,6 +27,16 @@ import { OneDriveSettingsCard } from './OneDriveSettingsCard';
 import { GranolaSettingsCard } from './GranolaSettingsCard';
 import { BufferSettingsCard } from './BufferSettingsCard';
 import { AccountManager } from './AccountManager';
+import {
+  DEFAULT_INVITE_BODY,
+  DEFAULT_INVITE_SUBJECT,
+  DEFAULT_QUOTE_BODY,
+  DEFAULT_QUOTE_SUBJECT,
+  DEFAULT_SIGNATURES,
+  getSignatures,
+  MailSignature,
+  renderSignature,
+} from '../lib/emailTemplate';
 
 const SETTINGS_TABS = [
   { id: 'profile', label: 'Profiel', icon: User },
@@ -47,9 +57,9 @@ export const Settings = ({ viewMode = 'agency' }: { viewMode?: 'agency' | 'clien
   const [icsUrl, setIcsUrl] = React.useState('');
   // Email Templates State
   const defaultTemplates = {
-    quote_invite: { subject: 'Jouw Offerte van Studio Graaf is klaar: {offerte_nummer}', body: 'Beste {klantnaam},\n\nHierbij sturen we je met veel plezier ons voorstel.\n\nJe kunt de offerte interactief bekijken, downloaden of direct digitaal ondertekenen via jouw persoonlijke beveiligde portaal:\n{portaal_link}\n\nMet vriendelijke groet,\nTeam Studio Graaf' },
+    quote_invite: { subject: DEFAULT_QUOTE_SUBJECT, body: DEFAULT_QUOTE_BODY },
     quote_reminder: { subject: 'Heb je ons voorstel goed ontvangen?', body: 'Hoi {klantnaam},\n\nEven een kort berichtje om te checken of je alles goed hebt ontvangen.\nMocht je vragen hebben over {offerte_nummer}, dan plannen we graag een call in.\n\nPortaal: {portaal_link}' },
-    portal_invite: { subject: 'Welkom bij Studio Graaf! Jouw persoonlijke portaal', body: 'Beste {klantnaam},\n\nWelkom! Om onze samenwerking vlot te laten verlopen hebben we een persoonlijk portaal voor {bedrijfsnaam} aangemaakt.\n\nHier vind je al je bestanden, afspraken en feedback terug:\n{portaal_link}' },
+    portal_invite: { subject: DEFAULT_INVITE_SUBJECT, body: DEFAULT_INVITE_BODY },
     feedback_request: { subject: 'We horen graag jouw mening', body: 'Hoi {klantnaam},\n\nWe hebben nieuwe updates of documenten voor je klaargezet in het portaal.\nZou je hier even naar willen kijken en ons van feedback voorzien?\n\n{portaal_link}' },
     internal_signed: { subject: '🎉 Offerte Getekend: {bedrijfsnaam}', body: 'Hoera!\n\nDe offerte {offerte_nummer} is zojuist digitaal ondertekend door {klantnaam} van {bedrijfsnaam}.\n\nBekijk de details in het systeem.' },
     internal_viewed: { subject: '👀 Offerte Bekeken: {bedrijfsnaam}', body: 'Klant {klantnaam} is op dit moment de offerte {offerte_nummer} aan het bekijken.\n\nDit is een goed moment voor sales om stand-by te staan!' },
@@ -57,6 +67,7 @@ export const Settings = ({ viewMode = 'agency' }: { viewMode?: 'agency' | 'clien
   };
 
   const [templates, setTemplates] = React.useState(defaultTemplates);
+  const [signatures, setSignatures] = React.useState<MailSignature[]>(DEFAULT_SIGNATURES);
   const [activeEmailTab, setActiveEmailTab] = React.useState('quote_invite');
 
   // Timeline Templates State
@@ -107,7 +118,8 @@ export const Settings = ({ viewMode = 'agency' }: { viewMode?: 'agency' | 'clien
       .then(res => res.json())
       .then(data => {
         if (data.settings?.outlook_ics_url) setIcsUrl(data.settings.outlook_ics_url);
-        if (data.settings?.graaf_email_templates) setTemplates(data.settings.graaf_email_templates);
+        if (data.settings?.graaf_email_templates) setTemplates(prev => ({ ...prev, ...data.settings.graaf_email_templates }));
+        setSignatures(getSignatures(data.settings));
         if (data.settings?.graaf_timeline_templates) setTimelineTemplates(data.settings.graaf_timeline_templates);
       })
       .catch(console.error);
@@ -186,6 +198,7 @@ export const Settings = ({ viewMode = 'agency' }: { viewMode?: 'agency' | 'clien
         body: JSON.stringify({ 
           outlook_ics_url: icsUrl, 
           graaf_email_templates: templates,
+          graaf_mail_signatures: signatures,
           graaf_timeline_templates: timelineTemplates
         })
       });
@@ -613,7 +626,7 @@ export const Settings = ({ viewMode = 'agency' }: { viewMode?: 'agency' | 'clien
                     />
                   </div>
                   <div className="space-y-1.5 h-full flex flex-col">
-                    <label className="text-xs font-semibold text-ink-subtle">Bericht (HTML Body)</label>
+                    <label className="text-xs font-semibold text-ink-subtle">Bericht</label>
                     <textarea 
                       value={templates[activeEmailTab].body} 
                       onChange={(e) => updateTemplate(activeEmailTab, 'body', e.target.value)} 
@@ -623,6 +636,46 @@ export const Settings = ({ viewMode = 'agency' }: { viewMode?: 'agency' | 'clien
                 </div>
               </div>
 
+            </Card>
+          )}
+
+          {activeTab === 'emails' && (
+            <Card className="p-6 mt-6 space-y-5">
+              <div>
+                <h2 className="text-sm font-semibold text-ink">Mailhandtekeningen</h2>
+                <p className="text-xs text-ink-muted mt-1">
+                  Staan onder de offertemail. Uitnodigingen en herinneringen aan klanten krijgen de eerste handtekening.
+                </p>
+              </div>
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 *:min-w-0">
+                {signatures.map((signature, index) => (
+                  <div key={index} className="space-y-3">
+                    {([
+                      ['name', 'Naam', 'text'],
+                      ['role', 'Functie', 'text'],
+                      ['phone', 'Telefoon', 'tel'],
+                      ['email', 'E-mailadres', 'email'],
+                    ] as const).map(([field, label, type]) => (
+                      <div key={field} className="space-y-1.5">
+                        <label htmlFor={`signature-${index}-${field}`} className="text-xs font-semibold text-ink-subtle">{label}</label>
+                        <input
+                          id={`signature-${index}-${field}`}
+                          type={type}
+                          value={signature[field]}
+                          onChange={(e) =>
+                            setSignatures((prev) => prev.map((s, i) => (i === index ? { ...s, [field]: e.target.value } : s)))
+                          }
+                          className="w-full min-h-11 px-3 py-1.5 sm:min-h-9 rounded-control text-sm text-ink border border-line-strong bg-panel outline-none focus:border-ink focus:ring-2 focus:ring-ink/15"
+                        />
+                      </div>
+                    ))}
+                    <div
+                      className="px-4 pb-4 rounded-card border border-line bg-white overflow-x-auto"
+                      dangerouslySetInnerHTML={{ __html: renderSignature(signature) }}
+                    />
+                  </div>
+                ))}
+              </div>
             </Card>
           )}
 

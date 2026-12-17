@@ -66,6 +66,15 @@ export const Projects = ({ onViewProject }: ProjectsProps) => {
            type: 'start'
          }]);
 
+         const started = await fetch('/api/portal/project-started', {
+           method: 'POST',
+           headers: { 'Content-Type': 'application/json' },
+           body: JSON.stringify({ projectId: proj.id }),
+         }).catch(() => null);
+         if (!started?.ok) {
+           alert('Het project is aangemaakt, maar de taak voor de voorschotfactuur niet. Voeg die zelf toe bij Taken.');
+         }
+
          if (monthlyConfig?.enabled && monthlyConfig.title) {
            await fetch('/api/portal/monthly-projects', {
              method: 'POST',

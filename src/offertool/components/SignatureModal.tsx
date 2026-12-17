@@ -13,6 +13,7 @@ import {
   Eraser
 } from 'lucide-react';
 import { QuoteData, DigitalSignature } from '../types';
+import { formatSignedAt, submitSignature } from '../utils/signature';
 
 interface SignatureModalProps {
   isOpen: boolean;
@@ -36,6 +37,7 @@ export const SignatureModal: React.FC<SignatureModalProps> = ({
   const [signMode, setSignMode] = useState<'draw' | 'type'>('draw');
   const [typedSignatureFont, setTypedSignatureFont] = useState<'font-serif' | 'font-sans'>('font-serif');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [signError, setSignError] = useState('');
   const [isSuccessCelebration, setIsSuccessCelebration] = useState(!!quote.digitalSignature);
 
   // Drawing canvas state
@@ -59,7 +61,7 @@ export const SignatureModal: React.FC<SignatureModalProps> = ({
       const canvas = canvasRef.current;
       const ctx = canvas.getContext('2d');
       if (ctx) {
-        ctx.strokeStyle = 'slate-900';
+        ctx.strokeStyle = '#14160f';
         ctx.lineWidth = 2.5;
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
@@ -162,74 +164,21 @@ export const SignatureModal: React.FC<SignatureModalProps> = ({
       signatureImage = `typed:${signerName}`;
     }
 
-    const digitalSignature: DigitalSignature = {
-      signedBy: signerName,
-      jobTitle: signerJobTitle || 'Gemachtigde',
-      email: signerEmail,
-      signedAt: new Date().toLocaleString('nl-BE', { 
-        year: 'numeric', 
-        month: '2-digit', 
-        day: '2-digit', 
-        hour: '2-digit', 
-        minute: '2-digit' 
-      }),
-      signatureImage,
-      ipAddress: '178.118.24.91 (Beveiligd)',
-      termsAccepted: true,
-      confirmationSentToClient: true,
-      confirmationSentToStudioGraaf: true
-    };
-
-    const updatedQuote: QuoteData = {
-      ...quote,
-      status: 'akkoord',
-      generalTermsAccepted: true,
-      digitalSignature,
-      analytics: {
-        ...(quote.analytics || {
-          totalViews: 4,
-          uniqueDevices: 2,
-          totalTimeMinutes: 6.8,
-          firstViewedAt: quote.createdAt,
-          lastViewedAt: 'Zojuist',
-          lastDevice: 'Desktop (Chrome)',
-          engagementScore: 100,
-          sections: []
-        }),
-        engagementScore: 100,
-        events: [
-          ...(quote.analytics?.events || []),
-          {
-            id: `evt-${Date.now()}`,
-            timestamp: new Date().toLocaleTimeString('nl-BE', { hour: '2-digit', minute: '2-digit' }),
-            action: 'Offerte digitaal ondertekend en bevestigd',
-            device: 'Desktop / Chrome',
-            location: `${quote.client.city || 'België'}`,
-            icon: 'CheckCircle2',
-            details: `Getekend door ${signerName} (${signerEmail})`
-          }
-        ]
-      }
-    };
-
+    setSignError('');
     try {
-      // Call notification endpoint
-      await fetch('/api/signature/notify', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          quoteNumber: quote.quoteNumber,
-          projectName: quote.projectName,
-          clientName: quote.client.companyName,
-          clientEmail: signerEmail,
-          signatureData: digitalSignature
-        })
+      const digitalSignature: DigitalSignature = await submitSignature(quote.id, {
+        signedBy: signerName,
+        jobTitle: signerJobTitle || 'Gemachtigde',
+        email: signerEmail,
+        signatureImage,
       });
-    } catch (e) {
-      console.warn('Signature notification ping error (offline safe):', e);
+      onSignComplete({ ...quote, status: 'akkoord', generalTermsAccepted: true, digitalSignature });
+    } catch (e: any) {
+      setSignError(e.message);
+      setIsSubmitting(false);
+      return;
     }
 
-    onSignComplete(updatedQuote);
     setIsSubmitting(false);
     setIsSuccessCelebration(true);
     triggerConfettiBlast();
@@ -274,7 +223,7 @@ export const SignatureModal: React.FC<SignatureModalProps> = ({
                 </div>
                 <div className="text-right">
                   <span className="text-xs font-semibold text-ink-muted block">Investering:</span>
-                  <span className="font-semibold text-white tabular-nums">
+                  <span className="font-semibold text-ink tabular-nums">
                     € {(quote.items || [])
                       .filter(i => i.selected && i.billingType === 'one_off')
                       .reduce((acc, c) => acc + ((Number(c.price) || 0) * (Number(c.quantity) || 1)), 0)
@@ -308,7 +257,7 @@ export const SignatureModal: React.FC<SignatureModalProps> = ({
                 </div>
 
                 <div className="sm:col-span-2 space-y-1">
-                  <label className="font-semibold text-ink">E-mailadres voor PDF bevestiging *</label>
+                  <label className="font-semibold text-ink">E-mailadres *</label>
                   <input
                     type="email"
                     value={signerEmail}
@@ -330,7 +279,7 @@ export const SignatureModal: React.FC<SignatureModalProps> = ({
                       type="button"
                       onClick={() => setSignMode('draw')}
                       className={`px-2.5 py-1 text-xs font-medium rounded-control transition-colors ${
-                        signMode === 'draw' ? 'bg-white text-white' : 'text-ink-muted'
+                        signMode === 'draw' ? 'bg-ink text-white' : 'text-ink-muted'
                       }`}
                     >
                       <PenTool className="w-3 h-3 inline mr-1" />
@@ -340,7 +289,7 @@ export const SignatureModal: React.FC<SignatureModalProps> = ({
                       type="button"
                       onClick={() => setSignMode('type')}
                       className={`px-2.5 py-1 text-xs font-medium rounded-control transition-colors ${
-                        signMode === 'type' ? 'bg-white text-white' : 'text-ink-muted'
+                        signMode === 'type' ? 'bg-ink text-white' : 'text-ink-muted'
                       }`}
                     >
                       <Type className="w-3 h-3 inline mr-1" />
@@ -397,6 +346,12 @@ export const SignatureModal: React.FC<SignatureModalProps> = ({
                 )}
               </div>
 
+              {signError && (
+                <p role="alert" className="p-3 rounded-control bg-danger-soft border border-danger/25 text-danger text-xs font-semibold">
+                  {signError}
+                </p>
+              )}
+
               {/* Terms Acceptance Checkbox */}
               <div className="pt-2 border-t border-line">
                 <label className="flex items-start gap-2.5 cursor-pointer select-none">
@@ -427,7 +382,7 @@ export const SignatureModal: React.FC<SignatureModalProps> = ({
                   Gefeliciteerd! De offerte is goedgekeurd.
                 </h3>
                 <p className="text-xs text-ink-muted mt-1 max-w-md mx-auto">
-                  Het project <strong>{quote.projectName}</strong> is succesvol vastgelegd. De automatische workflows zijn direct in gang gezet.
+                  Het project <strong>{quote.projectName}</strong> is succesvol vastgelegd.
                 </p>
               </div>
 
@@ -435,17 +390,12 @@ export const SignatureModal: React.FC<SignatureModalProps> = ({
               <div className="p-4 rounded-card bg-canvas border border-line text-left text-xs space-y-2.5 max-w-md mx-auto">
                 <div className="flex items-center gap-2 text-success font-semibold">
                   <CheckCircle2 className="w-4 h-4 text-success shrink-0" />
-                  <span>Notificatie verzonden naar Studio Graaf (warre@studio-graaf.be)</span>
-                </div>
-
-                <div className="flex items-center gap-2 text-success font-semibold">
-                  <CheckCircle2 className="w-4 h-4 text-success shrink-0" />
-                  <span>Ondertekende PDF verstuurd naar {signerEmail}</span>
+                  <span>Opgeslagen in het portaal, Warre krijgt een melding per mail</span>
                 </div>
 
                 <div className="flex items-center gap-2 text-ink font-medium pt-1 border-t border-line">
                   <ShieldCheck className="w-4 h-4 text-ink-muted shrink-0" />
-                  <span>Digitale handtekening geverifieerd op {new Date().toLocaleDateString('nl-BE')}</span>
+                  <span>Getekend op {formatSignedAt(quote.digitalSignature?.signedAt) || new Date().toLocaleDateString('nl-BE')}</span>
                 </div>
               </div>
 

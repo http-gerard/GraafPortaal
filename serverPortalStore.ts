@@ -108,6 +108,7 @@ export interface MonthlyProject {
   billingCycle: 'monthly' | 'yearly';
   startDate: string;
   minMonths: number;
+  endDate?: string; // JJJJ-MM-DD, leeg = doorlopend
   status: 'Actief' | 'Gepauzeerd' | 'Opgezegd';
   owner: string;
   billitMatchName?: string;
@@ -150,6 +151,8 @@ export interface BtwPeriod {
   incomes: BtwLineItem[];
   costs: BtwLineItem[];
   dismissedBillitIds?: string[];
+  socialAmount?: number;    // afwijkend bedrag sociale bijdragen voor dit kwartaal
+  socialPaid?: boolean;
   notes?: string;
   updatedAt: string;
 }
@@ -172,6 +175,11 @@ export interface BufferPostReview {
 
 export interface PortalStoreData {
   taskPhases: Record<string, string>;
+  taskClients?: Record<string, string>; // taak-id -> contactpersoon-id of "client": een taak voor de klant
+  taskReminders?: Record<string, string>; // taak-id -> deadline waarvoor de klant al gemaild is
+  clientRemindersSince?: string; // vanaf deze datum krijgen klanten herinneringen
+  projectCompletedMails?: Record<string, string>; // project-id -> wanneer de afrondingsmail vertrok
+  socialContribution?: number; // sociale bijdragen per kwartaal, standaardbedrag
   projectPhases: Record<string, ProjectPhaseItem[]>;
   projectChangeRequests: ProjectChangeRequest[];
   projectBillitLinks: Record<string, string[]>;

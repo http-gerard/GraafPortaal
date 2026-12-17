@@ -1,6 +1,8 @@
 import * as React from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { useDatabase } from '../contexts/DatabaseContext';
+import { saveTaskClients } from '../lib/portalApi';
+import { ANY_CLIENT } from '../lib/taskAssignee';
 import { supabase } from '../lib/supabase';
 import { cn, formatDate } from '../lib/utils';
 import { EmptyState, KitButton, Panel, PanelRow, SkeletonRows, Tag, focusRing } from './kit';
@@ -120,8 +122,10 @@ export const MeetingActions = ({ onBack, onOpenSettings }: MeetingActionsProps) 
     if (!meeting || !chosen.length || busy) return;
     setBusy(true);
     setError(null);
+    const taskIds = chosen.map(() => crypto.randomUUID());
     const { error: insertError } = await supabase.from('tasks').insert(
-      chosen.map((draft) => ({
+      chosen.map((draft, i) => ({
+        id: taskIds[i],
         name: draft.title.trim(),
         description: draft.description,
         type: draft.type,
@@ -138,6 +142,8 @@ export const MeetingActions = ({ onBack, onOpenSettings }: MeetingActionsProps) 
       setBusy(false);
       return;
     }
+    const forClient = taskIds.filter((_, i) => chosen[i].type === 'Extern' && !chosen[i].assigneeId);
+    if (forClient.length) await saveTaskClients(Object.fromEntries(forClient.map((id) => [id, ANY_CLIENT]))).catch(console.error);
     const taskCount = chosen.length;
     await api(`/notes/${meeting.id}/processed`, { taskCount }).catch(console.error);
     setMeetings((prev) => prev && prev.map((m) => (m.id === meeting.id ? { ...m, taskCount: (m.taskCount || 0) + taskCount } : m)));

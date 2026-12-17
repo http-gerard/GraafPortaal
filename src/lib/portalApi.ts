@@ -129,6 +129,7 @@ export interface MonthlyProject {
   billingCycle: 'monthly' | 'yearly';
   startDate: string;
   minMonths: number;
+  endDate?: string; // JJJJ-MM-DD, leeg = doorlopend
   status: 'Actief' | 'Gepauzeerd' | 'Opgezegd';
   owner: string;
   billitMatchName?: string;
@@ -171,12 +172,15 @@ export interface BtwPeriod {
   incomes: BtwLineItem[];
   costs: BtwLineItem[];
   dismissedBillitIds?: string[];
+  socialAmount?: number;
+  socialPaid?: boolean;
   notes?: string;
   updatedAt: string;
 }
 
 export interface PortalState {
   taskPhases: Record<string, string>;
+  taskClients?: Record<string, string>; // taak-id -> contactpersoon-id of "client"
   projectPhases: Record<string, ProjectPhaseItem[]>;
   projectChangeRequests: ProjectChangeRequest[];
   projectBillitLinks: Record<string, string[]>;
@@ -199,6 +203,25 @@ export async function fetchPortalState(): Promise<PortalState> {
   const json = await res.json();
   if (!json.success) throw new Error(json.error || 'Kon portaaldata niet laden');
   return json.data;
+}
+
+/** Bewaart welke taken voor de klant zijn. Een lege waarde maakt er weer een gewone taak van. */
+export async function saveTaskClients(taskClients: Record<string, string>) {
+  const res = await fetch('/api/portal/task-clients', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ taskClients }),
+  });
+  if (!res.ok) throw new Error('Kon niet bewaren dat deze taak voor de klant is');
+}
+
+/** Warre krijgt één mail per afgerond project; de server controleert de status zelf. */
+export function notifyProjectCompleted(projectId: string) {
+  return fetch('/api/portal/project-completed', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ projectId }),
+  }).catch((err) => console.error('Melding bij afronding mislukt:', err));
 }
 
 export async function fetchBillitOrders(forceRefresh = false): Promise<BillitOrder[]> {

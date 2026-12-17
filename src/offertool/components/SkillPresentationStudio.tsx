@@ -6,6 +6,7 @@ import {
   STUDIO_GRAAF_BUNDLES,
   buildDefaultSlidesFromQuote,
 } from '../data/studioGraafSkill';
+import { CustomPresentationPanel, PresentationUploadButton } from './CustomPresentationPanel';
 import { StudioGraafSlideCanvas } from './StudioGraafSlideCanvas';
 import {
   Sparkles,
@@ -348,6 +349,12 @@ export const SkillPresentationStudio: React.FC<SkillPresentationStudioProps> = (
     }
   };
 
+  if (quote.customPresentation) {
+    return (
+      <CustomPresentationPanel file={quote.customPresentation} quote={quote} onUpdateQuote={onUpdateQuote} onShowToast={onShowToast} />
+    );
+  }
+
   return (
     <div className="max-w-7xl mx-auto space-y-4 pb-12">
       {/* Out-of-sync banner when services/prices changed after saving slides */}
@@ -424,6 +431,8 @@ export const SkillPresentationStudio: React.FC<SkillPresentationStudioProps> = (
               <span>Ongedaan maken</span>
             </button>
           )}
+
+          <PresentationUploadButton quote={quote} onUpdateQuote={onUpdateQuote} onShowToast={onShowToast} />
 
           <button
             onClick={() => handleRegenerateFromSkill()}

@@ -4,6 +4,7 @@ import { Button } from './UI';
 import { useDatabase } from '../contexts/DatabaseContext';
 import { supabase } from '../lib/supabase';
 import { cn } from '../lib/utils';
+import { ANY_CLIENT, saveTaskClient, teamAssigneeId } from '../lib/taskAssignee';
 import { motion, AnimatePresence } from 'motion/react';
 
 interface TaskModalProps {
@@ -26,7 +27,7 @@ export const TaskModal = ({ isOpen, onClose }: TaskModalProps) => {
     e.preventDefault();
     try {
       const pId = taskType === 'Extern' ? (projectId || (projects.length > 0 ? projects[0].id : null)) : (projectId || null);
-      const { error } = await supabase.from('tasks').insert([{
+      const { data: created, error } = await supabase.from('tasks').insert([{
         name: title,
         description,
         type: taskType,
@@ -34,9 +35,10 @@ export const TaskModal = ({ isOpen, onClose }: TaskModalProps) => {
         due_date: dueDate || null,
         status: phase,
         project_id: pId,
-        assignee_id: assigneeId || null
-      }]);
+        assignee_id: teamAssigneeId(assigneeId, teamMembers)
+      }]).select('id').single();
       if (error) throw error;
+      if (assigneeId) await saveTaskClient(created.id, assigneeId, teamMembers);
       setTitle('');
       setDescription('');
       setPriority('Gemiddeld');
@@ -85,7 +87,7 @@ export const TaskModal = ({ isOpen, onClose }: TaskModalProps) => {
               <div className="grid grid-cols-2 gap-3 p-1 bg-canvas rounded-control">
                 <button
                   type="button"
-                  onClick={() => setTaskType('Intern')}
+                  onClick={() => { setTaskType('Intern'); setAssigneeId(''); }}
                   className={cn(
                     "py-2.5 rounded-control text-xs font-medium transition-colors",
                     taskType === 'Intern' ? "bg-selected text-ink" : "text-ink-subtle hover:text-ink"
@@ -95,7 +97,7 @@ export const TaskModal = ({ isOpen, onClose }: TaskModalProps) => {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setTaskType('Extern')}
+                  onClick={() => { setTaskType('Extern'); setAssigneeId(ANY_CLIENT); }}
                   className={cn(
                     "py-2.5 rounded-control text-xs font-medium transition-colors",
                     taskType === 'Extern' ? "bg-selected text-ink" : "text-ink-subtle hover:text-ink"
@@ -188,18 +190,22 @@ export const TaskModal = ({ isOpen, onClose }: TaskModalProps) => {
                               <option key={member.id} value={member.id}>{member.name}</option>
                             ))}
                           </optgroup>
-                          {projectContacts.length > 0 && (
-                            <optgroup label={"Contacten: " + clientObj.name}>
-                              {projectContacts.map(contact => (
-                                <option key={contact.id} value={contact.id}>{contact.name}</option>
-                              ))}
-                            </optgroup>
-                          )}
+                          <optgroup label={clientObj ? "Klant: " + clientObj.name : "Klant"}>
+                            <option value={ANY_CLIENT}>Klant (algemeen)</option>
+                            {projectContacts.map(contact => (
+                              <option key={contact.id} value={contact.id}>{contact.name}</option>
+                            ))}
+                          </optgroup>
                         </>
                       )}
                     </select>
                   );
                 })()}
+                {taskType === 'Extern' && assigneeId && !teamAssigneeId(assigneeId, teamMembers) && (
+                  <p className="text-xs text-ink-muted">
+                    {dueDate ? 'Staat de taak na de deadline nog open, dan krijgt de klant automatisch een herinnering per mail.' : 'Kies een deadline om de klant automatisch een herinnering te sturen.'}
+                  </p>
+                )}
               </div>
             </div>
 

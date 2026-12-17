@@ -57,7 +57,10 @@ export default function App({ openQuoteId, onQuoteOpened }: AppProps) {
     const fetchQuotes = async () => {
       const { data, error } = await supabase.from('quotes').select('*');
       if (data && data.length > 0) {
-        setQuotes(data.map(q => q.full_data).filter(Boolean));
+        // De kolom digital_signature is de bron: full_data kan een oudere versie zijn
+        setQuotes(data.filter(q => q.full_data).map(q =>
+          q.digital_signature ? { ...q.full_data, status: 'akkoord', digitalSignature: q.digital_signature } : q.full_data
+        ));
         if (!currentQuoteId && data[0]?.full_data) setCurrentQuoteId(data[0].full_data.id);
       } else {
         // If DB is empty, optionally keep mock data, but let's just leave it empty
@@ -156,18 +159,27 @@ export default function App({ openQuoteId, onQuoteOpened }: AppProps) {
       const subtotal = q.items?.filter(i => i.selected).reduce((sum, item) => sum + ((Number(item.price) || 0) * (Number(item.quantity) || 1)), 0) || 0;
       const discount = q.overallDiscountType === 'percentage' ? subtotal * ((Number(q.overallDiscountValue) || 0) / 100) : (Number(q.overallDiscountValue) || 0);
       const totalAmount = Math.max(0, subtotal - discount);
-      const { data: existing } = await supabase.from('quotes').select('id').eq('id', q.id).maybeSingle();
-      
+      const { data: existing, error: readError } = await supabase
+        .from('quotes')
+        .select('id, digital_signature, analytics:full_data->analytics')
+        .eq('id', q.id)
+        .maybeSingle();
+      if (readError) throw readError;
+
       if (existing) {
-        await supabase.from('quotes').update({
+        // Handtekening en leesstatistieken komen van de klant: nooit overschrijven met wat hier open staat
+        if (existing.digital_signature) q = { ...q, status: 'akkoord', digitalSignature: existing.digital_signature };
+        if (existing.analytics) q = { ...q, analytics: existing.analytics as any };
+        const { error } = await supabase.from('quotes').update({
           quote_number: q.quoteNumber,
           title: q.projectName,
           total_amount: totalAmount,
           status: q.status,
           full_data: q
         }).eq('id', q.id);
+        if (error) throw error;
       } else {
-        await supabase.from('quotes').insert([{
+        const { error } = await supabase.from('quotes').insert([{
           id: q.id,
           quote_number: q.quoteNumber,
           title: q.projectName,
@@ -175,6 +187,7 @@ export default function App({ openQuoteId, onQuoteOpened }: AppProps) {
           status: q.status,
           full_data: q
         }]);
+        if (error) throw error;
       }
     } catch(err: any) {
       console.error('Error syncing quote', err);
@@ -256,8 +269,20 @@ export default function App({ openQuoteId, onQuoteOpened }: AppProps) {
     if (!source) return;
 
     const newId = generateUUID();
+    // Een kopie is een nieuw voorstel: handtekening, statistieken, facturen en projectkoppeling horen bij het origineel
+    const {
+      digitalSignature: _signature,
+      analytics: _analytics,
+      invoices: _invoices,
+      launchedProjectId: _project,
+      launchedClientId: _client,
+      launchedAt: _launched,
+      ...copy
+    } = source as any;
     const newQuote: QuoteData = {
-      ...source,
+      ...copy,
+      status: 'concept',
+      generalTermsAccepted: false,
       id: newId,
       quoteNumber: `${source.quoteNumber}-KOP`,
       projectName: `${source.projectName} (Kopie)`,
@@ -368,7 +393,7 @@ export default function App({ openQuoteId, onQuoteOpened }: AppProps) {
       }
       const parts: string[] = [];
       if (data.clientCreated) parts.push('klant toegevoegd');
-      if (data.projectCreated) parts.push('project + 5 fases aangemaakt');
+      if (data.projectCreated) parts.push('project met fases en taak voor de voorschotfactuur aangemaakt');
       if (data.oneDriveCreated) parts.push('OneDrive-map aangemaakt');
       if (data.monthlyCreated) parts.push('maandelijks pakket gestart');
       showToast(

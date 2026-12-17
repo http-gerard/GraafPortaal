@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { QuoteData, ServiceItem, BillingType, TimelinePhase } from '../types';
+import { QuoteData, ServiceItem, BillingType } from '../types';
 import { BrandLogo } from './BrandLogo';
+import { formatSignedAt } from '../utils/signature';
 import {
   CheckCircle2,
   Check,
@@ -91,51 +92,6 @@ export const QuotePreview: React.FC<QuotePreviewProps> = ({
     onUpdateQuote({ ...quote, items: [...quote.items, newItem] });
   };
 
-  const updateCategoryValue = (catId: string, patch: { description?: string; businessImpacts?: string[] }) => {
-    if (!onUpdateQuote) return;
-    onUpdateQuote({
-      ...quote,
-      categories: quote.categories.map((c) =>
-        c.id === catId
-          ? { ...c, valueProposition: { ...c.valueProposition, ...patch } }
-          : c
-      ),
-    });
-  };
-
-  const updatePhase = (phaseId: string, patch: Partial<TimelinePhase>) => {
-    if (!onUpdateQuote) return;
-    onUpdateQuote({
-      ...quote,
-      timelinePhases: (quote.timelinePhases || []).map((p) =>
-        p.id === phaseId ? { ...p, ...patch } : p
-      ),
-    });
-  };
-
-  const addPhase = () => {
-    if (!onUpdateQuote) return;
-    const current = quote.timelinePhases || [];
-    const nextPhase: TimelinePhase = {
-      id: `phase-${Date.now()}`,
-      phaseNumber: current.length + 1,
-      title: `Fase ${current.length + 1}`,
-      duration: 'Week ' + (current.length + 1),
-      description: 'Korte beschrijving van deze fase',
-      deliverables: ['Oplevering'],
-    };
-    onUpdateQuote({ ...quote, timelinePhases: [...current, nextPhase] });
-  };
-
-  const removePhase = (phaseId: string) => {
-    if (!onUpdateQuote) return;
-    const next = (quote.timelinePhases || [])
-      .filter((p) => p.id !== phaseId)
-      .map((p, idx) => ({ ...p, phaseNumber: idx + 1 }));
-    onUpdateQuote({ ...quote, timelinePhases: next });
-  };
-
-  // Active categories
   const activeCategories = (quote.categories || []).filter((cat) =>
     quote.items.some((item) => item.categoryId === cat.id && item.selected)
   );
@@ -761,162 +717,11 @@ export const QuotePreview: React.FC<QuotePreviewProps> = ({
           </div>
         </div>
 
-        {/* SECTION 3: CATEGORY VALUE EXPLANATIONS (MEERWAARDE) */}
-        {activeCategories.length > 0 && (
-          <div className="space-y-4 pt-4 page-break-inside-avoid">
-            <div className="flex items-center gap-2 pb-2 border-b border-line">
-              <span className="w-6 h-6 rounded-full bg-selected text-ink flex items-center justify-center text-xs font-semibold">
-                2
-              </span>
-              <h3 className="text-base font-semibold text-ink">
-                Strategische Meerwaarde & Aanpak per Categorie
-              </h3>
-            </div>
-
-            <div className="space-y-4">
-              {activeCategories.map((cat) => (
-                <div key={cat.id} className="p-5 rounded-card bg-canvas border border-line space-y-3">
-                  <div className="flex items-center gap-2">
-                    <div className="w-3 h-3 rounded-full" style={{ backgroundColor: cat.color || '#14160f' }} />
-                    <h4 className="text-sm font-semibold text-ink">{cleanCategoryName(cat.name)}</h4>
-                  </div>
-
-                  {isEditing ? (
-                    <div className="space-y-2">
-                      <textarea
-                        rows={2}
-                        value={cat.valueProposition?.description || ''}
-                        onChange={(e) => updateCategoryValue(cat.id, { description: e.target.value })}
-                        className={`${inputCls} w-full text-sm`}
-                      />
-                      <textarea
-                        rows={3}
-                        value={(cat.valueProposition?.businessImpacts || []).join('\n')}
-                        onChange={(e) =>
-                          updateCategoryValue(cat.id, {
-                            businessImpacts: e.target.value.split('\n'),
-                          })
-                        }
-                        placeholder="Meerwaarde-punten (1 per regel)..."
-                        className={`${inputCls} w-full text-sm`}
-                      />
-                    </div>
-                  ) : (
-                    <>
-                      <p className="text-xs text-ink-muted leading-relaxed">
-                        {cat.valueProposition?.description || ''}
-                      </p>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2 border-t border-line text-xs">
-                        {(cat.valueProposition?.businessImpacts || []).filter(Boolean).map((impact, i) => (
-                          <div key={i} className="flex items-start gap-1.5 text-ink">
-                            <CheckCircle2 className="w-3.5 h-3.5 text-success shrink-0 mt-0.5" />
-                            <span className="font-medium">{impact}</span>
-                          </div>
-                        ))}
-                      </div>
-                    </>
-                  )}
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* SECTION 4: TIMELINE ROADMAP */}
-        <div className="space-y-4 pt-4 page-break-inside-avoid">
-          <div className="flex items-center justify-between gap-2 pb-2 border-b border-line">
-            <div className="flex items-center gap-2">
-              <span className="w-6 h-6 rounded-full bg-selected text-ink flex items-center justify-center text-xs font-semibold">
-                3
-              </span>
-              <h3 className="text-base font-semibold text-ink">Tijdlijn & Fasering</h3>
-            </div>
-            {isEditing && (
-              <button
-                type="button"
-                onClick={addPhase}
-                className="inline-flex items-center gap-1 px-3.5 min-h-11 py-1.5 sm:min-h-9 rounded-control bg-selected hover:bg-line-strong text-ink text-sm font-medium cursor-pointer"
-              >
-                <Plus className="w-3.5 h-3.5" /> Fase toevoegen
-              </button>
-            )}
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {(quote.timelinePhases || []).map((phase) => (
-              <div key={phase.id} className="p-4 rounded-card bg-canvas border border-line text-xs space-y-2">
-                <div className="flex items-center justify-between gap-1">
-                  <span className="font-semibold text-ink bg-white border border-line px-2 py-0.5 rounded-md">
-                    Fase {phase.phaseNumber}
-                  </span>
-                  {isEditing ? (
-                    <div className="flex items-center gap-1">
-                      <input
-                        value={phase.duration}
-                        onChange={(e) => updatePhase(phase.id, { duration: e.target.value })}
-                        className={`${inputCls} w-20 text-xs tabular-nums font-semibold`}
-                      />
-                      <button
-                        type="button"
-                        onClick={() => removePhase(phase.id)}
-                        className="p-1 text-ink-subtle hover:text-danger cursor-pointer"
-                        title="Fase verwijderen"
-                      >
-                        <Trash2 className="w-3 h-3" />
-                      </button>
-                    </div>
-                  ) : (
-                    <span className="tabular-nums font-semibold text-ink-muted text-xs">{phase.duration}</span>
-                  )}
-                </div>
-
-                {isEditing ? (
-                  <div className="space-y-1.5">
-                    <input
-                      value={phase.title}
-                      onChange={(e) => updatePhase(phase.id, { title: e.target.value })}
-                      className={`${inputCls} w-full font-semibold`}
-                    />
-                    <textarea
-                      rows={2}
-                      value={phase.description}
-                      onChange={(e) => updatePhase(phase.id, { description: e.target.value })}
-                      className={`${inputCls} w-full text-xs`}
-                    />
-                    <textarea
-                      rows={2}
-                      value={(phase.deliverables || []).join('\n')}
-                      onChange={(e) =>
-                        updatePhase(phase.id, { deliverables: e.target.value.split('\n') })
-                      }
-                      placeholder="Opleveringen (1 per regel)..."
-                      className={`${inputCls} w-full text-xs`}
-                    />
-                  </div>
-                ) : (
-                  <>
-                    <h5 className="font-semibold text-ink">{phase.title}</h5>
-                    <p className="text-ink-muted leading-relaxed">{phase.description}</p>
-                    <div className="pt-2 border-t border-line space-y-1">
-                      {(phase.deliverables || []).filter(Boolean).map((d, i) => (
-                        <p key={i} className="text-xs text-ink font-medium flex items-center gap-1.5">
-                          <Check className="w-3 h-3 text-success shrink-0" /> <span>{d}</span>
-                        </p>
-                      ))}
-                    </div>
-                  </>
-                )}
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* SECTION 5: SIGNATURE & ACCEPTANCE */}
+        {/* SECTION 3: SIGNATURE & ACCEPTANCE */}
         <div className="space-y-4 pt-4 page-break-inside-avoid">
           <div className="flex items-center gap-2 pb-2 border-b border-line">
             <span className="w-6 h-6 rounded-full bg-ink text-white flex items-center justify-center text-xs font-semibold">
-              4
+              2
             </span>
             <h3 className="text-base font-semibold text-ink">Akkoordverklaring & Handtekening</h3>
           </div>
@@ -982,7 +787,7 @@ export const QuotePreview: React.FC<QuotePreviewProps> = ({
                       E-mail: <span className="font-normal text-ink-muted">{quote.digitalSignature.email}</span>
                     </p>
                     <p className="font-semibold">
-                      Tijdstip: <span className="font-normal text-ink-muted">{quote.digitalSignature.signedAt}</span>
+                      Tijdstip: <span className="font-normal text-ink-muted">{formatSignedAt(quote.digitalSignature.signedAt)}</span>
                     </p>
                   </div>
 

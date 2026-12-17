@@ -54,6 +54,20 @@ function getDateRange(startStr: string, endStr: string): string[] {
   return out;
 }
 
+// Oude items zonder type zijn verlof
+const isSick = (e: LeaveEntry) => e.type === 'Ziekte';
+const isShown = (e: LeaveEntry) => !e.type || e.type === 'Verlof' || isSick(e);
+const entryDays = (e: LeaveEntry, year?: number) => countWeekdaysInYear(e.startDate, e.endDate, e.dayPart, year);
+const badgeStyle = (e: LeaveEntry) =>
+  isSick(e)
+    ? 'bg-danger-soft text-danger border-danger/25'
+    : e.dayPart === 'Voormiddag'
+    ? 'bg-info-soft text-info border-info/25'
+    : e.dayPart === 'Namiddag'
+    ? 'bg-warning-soft text-warning border-warning/25'
+    : 'bg-success-soft text-success border-success/25';
+const partTag = (e: LeaveEntry) => (e.dayPart === 'Voormiddag' ? 'VM' : e.dayPart === 'Namiddag' ? 'NM' : 'Dag');
+
 const fmtDays = (n: number) => `${Number(n.toFixed(1)).toString().replace('.', ',')}d`;
 
 export const LeaveCalendar: React.FC = () => {
@@ -79,6 +93,8 @@ export const LeaveCalendar: React.FC = () => {
   const [endDate, setEndDate] = React.useState(new Date().toISOString().slice(0, 10));
   const [dayPart, setDayPart] = React.useState<LeaveEntry['dayPart']>('Volledige dag');
   const [note, setNote] = React.useState('');
+  const [type, setType] = React.useState<'Verlof' | 'Ziekte'>('Verlof');
+  const sick = type === 'Ziekte';
 
   const year = viewDate.getFullYear();
   const month = viewDate.getMonth();
@@ -90,7 +106,7 @@ export const LeaveCalendar: React.FC = () => {
   React.useEffect(() => {
     fetchPortalState()
       .then((s) => {
-        setEntries((s.leaveEntries || []).filter((e) => e.type === 'Verlof' || !e.type));
+        setEntries((s.leaveEntries || []).filter(isShown));
         setAllowances(s.leaveAllowances || {});
       })
       .catch(console.error);
@@ -135,16 +151,16 @@ export const LeaveCalendar: React.FC = () => {
       const hasNm = ov.some((l) => l.dayPart === 'Namiddag');
 
       if (hasFull || (hasVm && hasNm)) {
-        return `${p} heeft op ${iso} al een volledige dag (1,0d) verlof staan. Je kan maximaal 1 dag verlof op 1 dag nemen.`;
+        return `${p} heeft op ${iso} al een volledige dag verlof of ziekte staan.`;
       }
       if (part === 'Volledige dag' && (hasVm || hasNm)) {
-        return `${p} heeft op ${iso} al ${hasVm ? 'Voormiddag (VM)' : 'Namiddag (NM)'} verlof staan. Kies enkel ${hasVm ? 'Namiddag (NM)' : 'Voormiddag (VM)'} om op 1 dag uit te komen.`;
+        return `${p} heeft op ${iso} al een halve dag staan (${hasVm ? 'voormiddag' : 'namiddag'}). Kies enkel de ${hasVm ? 'namiddag' : 'voormiddag'}.`;
       }
       if (part === 'Voormiddag' && hasVm) {
-        return `${p} heeft op ${iso} al Voormiddag (VM) verlof gepland.`;
+        return `${p} heeft op ${iso} al iets staan in de voormiddag.`;
       }
       if (part === 'Namiddag' && hasNm) {
-        return `${p} heeft op ${iso} al Namiddag (NM) verlof gepland.`;
+        return `${p} heeft op ${iso} al iets staan in de namiddag.`;
       }
     }
     return null;
@@ -167,7 +183,7 @@ export const LeaveCalendar: React.FC = () => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         person,
-        type: 'Verlof',
+        type,
         startDate,
         endDate: finalEnd,
         dayPart,
@@ -176,17 +192,17 @@ export const LeaveCalendar: React.FC = () => {
     });
     const data = await res.json();
     if (!res.ok || !data.success) {
-      setFormError(data.error || 'Kon verlof niet opslaan.');
+      setFormError(data.error || sick ? 'Kon ziekte niet opslaan.' : 'Kon verlof niet opslaan.');
       return;
     }
-    setEntries((data.entries || []).filter((it: LeaveEntry) => it.type === 'Verlof' || !it.type));
+    setEntries((data.entries || []).filter(isShown));
     setNote('');
   };
 
   const handleDelete = async (id: string) => {
     const res = await fetch(`/api/portal/leave/${id}`, { method: 'DELETE' });
     const data = await res.json();
-    if (data.success) setEntries((data.entries || []).filter((it: LeaveEntry) => it.type === 'Verlof' || !it.type));
+    if (data.success) setEntries((data.entries || []).filter(isShown));
   };
 
   const monthName = viewDate.toLocaleDateString('nl-BE', { month: 'long', year: 'numeric' });
@@ -206,19 +222,22 @@ export const LeaveCalendar: React.FC = () => {
   const yearSummary = people.map((p) => {
     const startSaldo = getAllowanceFor(p, year);
     const opgenomen = entries
-      .filter((e) => e.person === p)
-      .reduce((sum, e) => sum + countWeekdaysInYear(e.startDate, e.endDate, e.dayPart, year), 0);
+      .filter((e) => e.person === p && !isSick(e))
+      .reduce((sum, e) => sum + entryDays(e, year), 0);
+    const ziek = entries
+      .filter((e) => e.person === p && isSick(e))
+      .reduce((sum, e) => sum + entryDays(e, year), 0);
     const resterend = Math.round((startSaldo - opgenomen) * 10) / 10;
     const pct = startSaldo > 0 ? Math.min(100, Math.max(0, (opgenomen / startSaldo) * 100)) : 0;
-    return { person: p, startSaldo, opgenomen, resterend, pct };
+    return { person: p, startSaldo, opgenomen, ziek, resterend, pct };
   });
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-semibold text-ink">Verlofkalender {year}</h2>
-          <p className="text-sm text-ink-muted mt-1">Teamplanning en verlofsaldo, elk jaar opnieuw 26 dagen.</p>
+          <h2 className="text-2xl font-semibold text-ink">Verlof en ziekte {year}</h2>
+          <p className="text-sm text-ink-muted mt-1">Teamplanning, ziektedagen en verlofsaldo. Ziekte gaat niet af van het verlof.</p>
         </div>
 
         {!editingAllowances ? (
@@ -292,6 +311,7 @@ export const LeaveCalendar: React.FC = () => {
             <div className="flex items-center justify-between text-xs font-semibold text-ink-muted">
               <span>Startsaldo {year}: <strong className="text-ink">{fmtDays(s.startSaldo)}</strong></span>
               <span>Opgenomen: <strong className="text-ink">{fmtDays(s.opgenomen)}</strong></span>
+              <span>Ziek: <strong className="text-ink">{fmtDays(s.ziek)}</strong></span>
             </div>
           </Card>
         ))}
@@ -307,10 +327,11 @@ export const LeaveCalendar: React.FC = () => {
             </h3>
 
             {/* Legend so VM / NM / Dag are immediately clear */}
-            <div className="flex items-center gap-2 text-xs font-semibold">
+            <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
               <span className="px-2 py-0.5 rounded-md bg-success-soft text-success border border-success/25">Dag</span>
               <span className="px-2 py-0.5 rounded-md bg-info-soft text-info border border-info/25">VM (Voormiddag)</span>
               <span className="px-2 py-0.5 rounded-md bg-warning-soft text-warning border border-warning/25">NM (Namiddag)</span>
+              <span className="px-2 py-0.5 rounded-md bg-danger-soft text-danger border border-danger/25">Ziek</span>
             </div>
 
             <div className="flex items-center gap-2">
@@ -373,23 +394,14 @@ export const LeaveCalendar: React.FC = () => {
                   </div>
                   <div className="space-y-1">
                     {dayItems.map((it) => {
-                      const isVm = it.dayPart === 'Voormiddag';
-                      const isNm = it.dayPart === 'Namiddag';
-                      const badgeStyle = isVm
-                        ? 'bg-info-soft text-info border-info/25'
-                        : isNm
-                        ? 'bg-warning-soft text-warning border-warning/25'
-                        : 'bg-success-soft text-success border-success/25';
-                      const shortTag = isVm ? 'VM' : isNm ? 'NM' : 'Dag';
-
                       return (
                         <div
                           key={it.id}
-                          className={`px-1.5 py-0.5 rounded-md text-xs font-semibold flex items-center justify-between gap-1 border ${badgeStyle}`}
-                          title={`${it.person} — ${it.dayPart}${it.note ? `: ${it.note}` : ''}`}
+                          className={`px-1.5 py-0.5 rounded-md text-xs font-semibold flex items-center justify-between gap-1 border ${badgeStyle(it)}`}
+                          title={`${it.person}, ${isSick(it) ? 'ziek' : 'verlof'}, ${it.dayPart.toLowerCase()}${it.note ? `: ${it.note}` : ''}`}
                         >
                           <span className="truncate">{it.person.split(' ')[0]}</span>
-                          <span className="font-semibold shrink-0">{shortTag}</span>
+                          <span className="font-semibold shrink-0">{isSick(it) ? (it.dayPart === 'Volledige dag' ? 'Ziek' : `Ziek ${partTag(it)}`) : partTag(it)}</span>
                         </div>
                       );
                     })}
@@ -403,7 +415,23 @@ export const LeaveCalendar: React.FC = () => {
         {/* Right: Add Leave Entry + List */}
         <div className="space-y-5">
           <Card className="p-5 space-y-4">
-            <h3 className="text-sm font-semibold text-ink">Verlof opnemen</h3>
+            <h3 className="text-sm font-semibold text-ink">{sick ? 'Ziekte ingeven' : 'Verlof opnemen'}</h3>
+
+            <div className="grid grid-cols-2 gap-1 p-1 bg-canvas rounded-control" role="group" aria-label="Soort afwezigheid">
+              {(['Verlof', 'Ziekte'] as const).map((option) => (
+                <button
+                  key={option}
+                  type="button"
+                  aria-pressed={type === option}
+                  onClick={() => { setType(option); setFormError(null); }}
+                  className={`min-h-11 sm:min-h-9 rounded-control text-sm font-medium transition-colors cursor-pointer ${
+                    type === option ? 'bg-selected text-ink' : 'text-ink-muted hover:text-ink'
+                  }`}
+                >
+                  {option}
+                </button>
+              ))}
+            </div>
 
             {formError && (
               <div className="p-3 rounded-control bg-danger-soft border border-danger/25 text-danger text-xs font-semibold flex items-start gap-2">
@@ -473,47 +501,43 @@ export const LeaveCalendar: React.FC = () => {
                   type="text"
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
-                  placeholder="bv. Vakantie, lang weekend..."
+                  placeholder={sick ? 'bv. Ziektebriefje doorgestuurd' : 'bv. Vakantie, lang weekend...'}
                   className="mt-1 w-full rounded-control px-3 min-h-11 py-1.5 sm:min-h-9 text-sm border border-line-strong bg-panel outline-none focus:border-ink focus:ring-2 focus:ring-ink/15"
                 />
               </div>
 
               <div className="text-xs font-semibold text-ink-muted">
-                Wordt afgetrokken: <span className="text-success">{fmtDays(countWeekdaysInYear(startDate, endDate, dayPart))}</span> (weekdagen, max 1 dag/dag)
+                {sick ? (
+                  <>Ziekte: <span className="text-danger">{fmtDays(countWeekdaysInYear(startDate, endDate, dayPart))}</span> (weekdagen, gaat niet af van het verlof)</>
+                ) : (
+                  <>Wordt afgetrokken: <span className="text-success">{fmtDays(countWeekdaysInYear(startDate, endDate, dayPart))}</span> (weekdagen, max 1 dag/dag)</>
+                )}
               </div>
 
               <Button type="submit" className="w-full gap-1.5 justify-center">
-                <Plus size={15} /> Verlof inplannen
+                <Plus size={15} /> {sick ? 'Ziekte opslaan' : 'Verlof inplannen'}
               </Button>
             </form>
           </Card>
 
           <Card className="p-5 space-y-3">
             <h3 className="text-xs font-semibold text-ink-subtle">
-              Ingeplande verlofdagen ({entries.length})
+              Verlof en ziekte ({entries.length})
             </h3>
             <div className="space-y-2 max-h-[260px] overflow-y-auto">
               {entries.length === 0 ? (
-                <p className="text-xs text-ink-subtle">Nog geen verlof ingepland.</p>
+                <p className="text-xs text-ink-subtle">Nog geen verlof of ziekte ingegeven.</p>
               ) : (
                 entries.map((e) => {
-                  const isVm = e.dayPart === 'Voormiddag';
-                  const isNm = e.dayPart === 'Namiddag';
                   return (
                     <div key={e.id} className="p-2.5 rounded-card bg-canvas border border-line flex items-center justify-between gap-2">
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
                           <span className="text-xs font-semibold text-ink">{e.person}</span>
                           <span
-                            className={`text-xs font-semibold px-1.5 py-0.5 rounded-md ${
-                              isVm
-                                ? 'bg-info-soft text-info'
-                                : isNm
-                                ? 'bg-warning-soft text-warning'
-                                : 'bg-success-soft text-success'
-                            }`}
+                            className={`text-xs font-semibold px-1.5 py-0.5 rounded-md border ${badgeStyle(e)}`}
                           >
-                            {isVm ? 'VM · -0,5d' : isNm ? 'NM · -0,5d' : `-${fmtDays(countWeekdaysInYear(e.startDate, e.endDate, e.dayPart))}`}
+                            {isSick(e) ? `Ziek · ${fmtDays(entryDays(e))}` : `-${fmtDays(entryDays(e))}`}
                           </span>
                         </div>
                         <div className="text-xs text-ink-muted">
@@ -523,6 +547,7 @@ export const LeaveCalendar: React.FC = () => {
                       </div>
                       <button
                         onClick={() => handleDelete(e.id)}
+                        aria-label={`${isSick(e) ? 'Ziekte' : 'Verlof'} van ${e.person} verwijderen`}
                         className="p-1.5 text-ink-subtle hover:text-danger rounded-control cursor-pointer"
                       >
                         <Trash2 size={13} />

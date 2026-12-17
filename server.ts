@@ -33,6 +33,20 @@ import {
   syncSettingsToCloud,
 } from "./serverPortalStore";
 import { registerGranolaRoutes } from "./serverGranola";
+import { readQuote, registerQuoteRoutes, withQuoteLock } from "./serverQuotes";
+import { ensureDepositInvoiceTask, registerProjectRoutes, startDeadlineReminders, today } from "./serverProjects";
+import {
+  GERARD,
+  getTransporter,
+  internalMail,
+  PORTAL_URL,
+  readMailSettings,
+  sendClientMail,
+  sendInternalNotification,
+  sendMail,
+} from "./serverMail";
+import { retainerEndDate } from "./src/lib/retainers";
+import { DEFAULT_INVITE_BODY, DEFAULT_INVITE_SUBJECT, fillTemplate } from "./src/lib/emailTemplate";
 
 
 dotenv.config();
@@ -53,69 +67,17 @@ app.use("/api", createAuthenticate(supabaseAdmin));
 app.use(express.json({ limit: "10mb" }));
 app.use("/api", createAuthorizeClient(supabaseAdmin));
 
-// --- Email API Endpoint (Nodemailer) ---
-// Configuratie via .env (standaard gebruiken we Ethereal of SendGrid/SMTP)
-let transporter: any = null;
-
-async function getTransporter() {
-  if (transporter) return transporter;
-
-  // Als er ECHTE smtp gegevens in de .env staan, gebruik die:
-  if (process.env.SMTP_HOST && process.env.SMTP_USER) {
-    transporter = nodemailer.createTransport({
-      host: process.env.SMTP_HOST,
-      port: parseInt(process.env.SMTP_PORT || "587"),
-      secure: process.env.SMTP_SECURE === "true",
-      connectionTimeout: 10000,
-      greetingTimeout: 10000,
-      socketTimeout: 10000,
-      auth: {
-        user: process.env.SMTP_USER,
-        pass: process.env.SMTP_PASS
-      }
-    });
-    return transporter;
-  }
-
-  // Anders: Maak automatisch een tijdelijk test-account aan (Ethereal)
-  console.log("Geen SMTP_HOST gevonden in .env. Bezig met aanmaken van een Ethereal test-account...");
-  const testAccount = await nodemailer.createTestAccount();
-  transporter = nodemailer.createTransport({
-    host: "smtp.ethereal.email",
-    port: 587,
-    secure: false,
-    auth: {
-      user: testAccount.user,
-      pass: testAccount.pass,
-    },
-  });
-  console.log("Test-account aangemaakt! URL voor inbox: https://ethereal.email/login");
-  return transporter;
-}
-
+// --- E-mail: opmaak en verzending staan in serverMail.ts ---
 app.post("/api/send-email", async (req, res) => {
   try {
-    const { to, subject, htmlBody, cc, bcc } = req.body;
-    
+    const { to, subject, htmlBody, cc, bcc, replyTo } = req.body;
     if (!to || !subject || !htmlBody) {
-      return res.status(400).json({ error: "Missing required fields: to, subject, htmlBody" });
+      return res.status(400).json({ error: "Ontvanger, onderwerp of bericht ontbreekt" });
     }
-
-    const mailer = await getTransporter();
-    const info = await mailer.sendMail({
-      from: process.env.SMTP_FROM || '"Studio Graaf" <gerard@studio-graaf.be>',
-      to,
-      cc,
-      bcc,
-      subject,
-      html: htmlBody,
-    });
-
+    const info = await sendMail({ to, cc, bcc, replyTo, subject, html: htmlBody });
     console.log("Email sent: %s", info.messageId);
-    console.log("Preview URL: %s", nodemailer.getTestMessageUrl(info));
-    
-    return res.json({ 
-      success: true, 
+    return res.json({
+      success: true,
       messageId: info.messageId,
       previewUrl: nodemailer.getTestMessageUrl(info) // Handig voor dev met Ethereal
     });
@@ -123,11 +85,7 @@ app.post("/api/send-email", async (req, res) => {
     console.error("Error sending email:", error);
     return res.status(500).json({ error: error.message });
   }
-// ----------------------------------------
-
-
 });
-
 
 // Health check endpoint
 app.get("/api/health", (_req, res) => {
@@ -313,72 +271,11 @@ Antwoord met ENKEL geldige JSON in exact dit formaat:
   }
 });
 
-// Digital signature notification email simulation endpoint
-app.post("/api/signature/notify", async (req, res) => {
-  const { quoteId, quoteNumber, projectName, clientName, clientEmail, signatureData } = req.body;
-
-  if (!isUuid(quoteId) || !signatureData?.signedBy) {
-    return res.status(400).json({ success: false, error: "Offerte of handtekening ontbreekt" });
-  }
-
-  // Update Supabase directly!
-  try {
-    const supabaseUrl = process.env.VITE_SUPABASE_URL;
-    const supabaseKey = process.env.SUPABASE_SERVICE_KEY;
-    if (supabaseUrl && supabaseKey) {
-      
-      const supabaseAdmin = createClient(supabaseUrl, supabaseKey);
-
-      // Deze route is openbaar: een bestaande handtekening mag niet overschreven worden
-      const { data: existing } = await supabaseAdmin.from('quotes').select('full_data').eq('id', quoteId).maybeSingle();
-      if (!existing) return res.status(404).json({ success: false, error: "Offerte niet gevonden" });
-      if (existing.full_data?.digitalSignature) {
-        return res.status(409).json({ success: false, error: "Deze offerte is al ondertekend" });
-      }
-      
-      // Update standard columns
-      await supabaseAdmin.from('quotes').update({
-        status: 'akkoord',
-        digital_signature: signatureData
-      }).eq('id', quoteId);
-      
-      // Also update full_data JSONB to ensure the frontend receives the signature inside full_data
-      const { data } = await supabaseAdmin.from('quotes').select('full_data').eq('id', quoteId).maybeSingle();
-      if (data && data.full_data) {
-         const updatedFullData = { 
-           ...data.full_data, 
-           status: 'akkoord', 
-           digitalSignature: signatureData 
-         };
-         await supabaseAdmin.from('quotes').update({ full_data: updatedFullData }).eq('id', quoteId);
-         // Automatically register recurring/monthly services from signed quote into Maandelijkse Projecten
-         await ensureMonthlyProjectFromQuote(updatedFullData).catch((e) =>
-           console.error("Auto monthly project from signed quote failed:", e)
-         );
-      }
-    }
-  } catch (err) {
-    console.error("Failed to sync signature to Supabase:", err);
-  }
-  
-  console.log(`[Notification] Quote ${quoteNumber} (${projectName}) signed by ${clientName} (${clientEmail})`);
-  
-  res.json({
-    success: true,
-    notifiedStudioGraaf: true,
-    notifiedClient: true,
-    signedAt: signatureData?.signedAt || new Date().toISOString(),
-    message: `Notificatie succesvol verzonden naar Studio Graaf en bevestiging naar ${clientEmail}`,
-  });
-});
-
-
-// Sync DOWN signed quotes to admin
-app.get("/api/quotes/signed", async (req, res) => {
-  if (!supabaseAdmin) return res.json({ success: true, quotes: [] });
-  const { data } = await supabaseAdmin.from('quotes').select('full_data').eq('status', 'akkoord').not('digital_signature', 'is', null);
-  const signed = data ? data.map(d => d.full_data) : [];
-  res.json({ success: true, quotes: signed });
+// Ondertekenen, getekende offertes en eigen presentaties: zie serverQuotes.ts
+registerQuoteRoutes(app, {
+  supabase: supabaseAdmin,
+  onSigned: ensureMonthlyProjectFromQuote,
+  convertToPdf: convertPresentationToPdf,
 });
 
 // Sync quote to portal store so client web viewer can retrieve it
@@ -479,6 +376,9 @@ app.post("/api/quotes/:quoteId/launch-project", async (req, res) => {
       if (projErr) throw projErr;
       projectId = insertedProject.id;
       projectCreated = true;
+      await ensureDepositInvoiceTask(supabaseAdmin, projectId, quote.paymentTerms).catch((e) =>
+        console.error("Taak voor voorschotfactuur aanmaken mislukt:", e)
+      );
     }
 
     // 4. Initialize 5 Project Phases in portal_store (if not yet set)
@@ -541,13 +441,17 @@ app.post("/api/quotes/:quoteId/launch-project", async (req, res) => {
     }
 
     // 7. Stamp launchedProjectId & launchedClientId back on quote in Supabase
-    const updatedQuote = {
-      ...quote,
-      launchedClientId: clientId,
-      launchedProjectId: projectId,
-      launchedAt: new Date().toISOString(),
-    };
-    await supabaseAdmin.from("quotes").update({ full_data: updatedQuote }).eq("id", quoteId);
+    const updatedQuote = await withQuoteLock(quoteId, async () => {
+      const stamped = {
+        ...((await readQuote(supabaseAdmin, quoteId)) || quote),
+        launchedClientId: clientId,
+        launchedProjectId: projectId,
+        launchedAt: new Date().toISOString(),
+      };
+      const { error } = await supabaseAdmin.from("quotes").update({ full_data: stamped }).eq("id", quoteId);
+      if (error) throw error;
+      return stamped;
+    });
 
     res.json({
       success: true,
@@ -569,11 +473,11 @@ app.post("/api/quotes/:quoteId/launch-project", async (req, res) => {
 app.get("/api/quotes/:quoteId", async (req, res) => {
   try {
     if (!supabaseAdmin) return res.status(500).json({ error: "Supabase not configured" });
-    const { data } = await supabaseAdmin.from('quotes').select('full_data').eq('id', req.params.quoteId).maybeSingle();
-    
-    if (data && data.full_data) {
+    const fullQuote = await readQuote(supabaseAdmin, req.params.quoteId);
+
+    if (fullQuote) {
       // Openbare link: leesstatistieken en interne notities horen hier niet bij
-      const { analytics, intakeNotes, ...quote } = data.full_data;
+      const { analytics, intakeNotes, ...quote } = fullQuote;
       return res.json({ success: true, quote });
     } else {
       return res.status(404).json({ error: "Quote not found" });
@@ -596,44 +500,6 @@ app.get("/api/analytics/:quoteId", async (req, res) => {
 
 // Record real client tracking event
 
-// --- Internal Email Helper ---
-async function sendInternalNotification(subject, htmlBody) {
-  try {
-    const mailer = await getTransporter();
-    const info = await mailer.sendMail({
-      from: process.env.SMTP_FROM || '"Studio Graaf Portaal" <gerard@studio-graaf.be>',
-      to: 'portaal@studio-graaf.be',
-      subject: subject,
-      html: htmlBody,
-    });
-    console.log("Internal Notification Sent: %s", subject);
-  } catch (err) {
-    console.error("Failed to send internal notification:", err);
-  }
-}
-
-
-
-// Background sync to Supabase so analytics survive restarts
-async function persistAnalyticsToSupabase(quoteId, analytics) {
-  try {
-    const supabaseUrl = process.env.VITE_SUPABASE_URL;
-    const supabaseKey = process.env.SUPABASE_SERVICE_KEY;
-    if (!supabaseUrl || !supabaseKey) return;
-    
-    // We already import createClient from @supabase/supabase-js
-    
-    const supabaseAdmin = createClient(supabaseUrl, supabaseKey);
-    
-    const { data } = await supabaseAdmin.from('quotes').select('full_data').eq('id', quoteId).maybeSingle();
-    if (data && data.full_data) {
-       const updatedFullData = { ...data.full_data, analytics };
-       await supabaseAdmin.from('quotes').update({ full_data: updatedFullData }).eq('id', quoteId);
-    }
-  } catch(e) {
-    console.error('Failed to persist analytics to Supabase:', e);
-  }
-}
 app.post("/api/analytics/track", async (req, res) => {
   // Openbare route: een onverwacht verzoek mag de server niet laten crashen
   try {
@@ -641,14 +507,17 @@ app.post("/api/analytics/track", async (req, res) => {
   if (!isUuid(quoteId)) return res.status(400).json({ error: "quoteId is verplicht" });
   const nowMs = Date.now();
   if (!supabaseAdmin) return res.json({ success: true });
-  const { data: quoteData } = await supabaseAdmin.from('quotes').select('full_data').eq('id', quoteId).maybeSingle();
-  if (!quoteData || !quoteData.full_data) return res.json({ success: false, error: 'Quote niet gevonden' });
+  return await withQuoteLock(quoteId, async () => {
+  const quote = await readQuote(supabaseAdmin, quoteId);
+  if (!quote) return res.json({ success: false, error: 'Quote niet gevonden' });
   
-  let current = quoteData.full_data.analytics;
+  let current = quote.analytics;
   if (!current) {
-    current = { totalViews: 0, uniqueDevices: 1, totalTimeMinutes: 0, firstViewedAt: new Date().toLocaleTimeString("nl-BE", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "short" }), lastViewedAt: new Date().toLocaleTimeString("nl-BE", { hour: "2-digit", minute: "2-digit" }), lastDevice: deviceInfo, engagementScore: 60, sections: [ { sectionId: "pricing", name: "Investeringstabel & Prijzen", percentage: 45, timeSpentMinutes: 0, interestLevel: "normal" }, { sectionId: "value", name: "Strategische Meerwaarde & Aanpak", percentage: 25, timeSpentMinutes: 0, interestLevel: "normal" }, { sectionId: "timeline", name: "Tijdlijn & Fasering", percentage: 18, timeSpentMinutes: 0, interestLevel: "normal" }, { sectionId: "scope", name: "Dienstenspecificatie & Scope", percentage: 12, timeSpentMinutes: 0, interestLevel: "normal" } ], events: [], lastSessionStartMs: {} };
+    current = { totalViews: 0, uniqueDevices: 1, totalTimeMinutes: 0, firstViewedAt: new Date().toLocaleTimeString("nl-BE", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "short" }), lastViewedAt: new Date().toLocaleTimeString("nl-BE", { hour: "2-digit", minute: "2-digit" }), lastDevice: deviceInfo, engagementScore: 60, sections: [ { sectionId: "pricing", name: "Investeringstabel & Prijzen", percentage: 45, timeSpentMinutes: 0, interestLevel: "normal" }, { sectionId: "scope", name: "Dienstenspecificatie & Scope", percentage: 12, timeSpentMinutes: 0, interestLevel: "normal" } ], events: [], lastSessionStartMs: {} };
   }
   if (!current.lastSessionStartMs) current.lastSessionStartMs = {};
+  if (!Array.isArray(current.events)) current.events = [];
+  if (!Array.isArray(current.sections)) current.sections = [];
   const nowFormatted = new Date().toLocaleTimeString("nl-BE", { hour: "2-digit", minute: "2-digit" });
   current.lastViewedAt = 'Vandaag, ' + nowFormatted;
   current.lastDevice = deviceInfo;
@@ -698,9 +567,10 @@ app.post("/api/analytics/track", async (req, res) => {
   if (current.uniqueDevices > 1) score += 10;
   current.engagementScore = Math.min(99, Math.round(score));
 
-  quoteData.full_data.analytics = current;
-  await supabaseAdmin.from('quotes').update({ full_data: quoteData.full_data }).eq('id', quoteId);
+  const { error } = await supabaseAdmin.from('quotes').update({ full_data: { ...quote, analytics: current } }).eq('id', quoteId);
+  if (error) throw error;
   return res.json({ success: true });
+  });
   } catch (err) {
     console.error("Analytics track error:", err);
     return res.status(400).json({ success: false });
@@ -887,36 +757,53 @@ app.post("/api/auth/invite", async (req, res) => {
       return res.status(400).json({ error: "Email is required" });
     }
 
-    const supabaseUrl = process.env.VITE_SUPABASE_URL;
-    const supabaseServiceKey = process.env.SUPABASE_SERVICE_KEY;
-
-    if (!supabaseUrl || !supabaseServiceKey) {
-      throw new Error("Supabase credentials missing in server config");
-    }
-
-    const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey, {
-      auth: {
-        autoRefreshToken: false,
-        persistSession: false
-      }
+    const sb = getSupabaseAuthAdmin();
+    const address = String(email).trim().toLowerCase();
+    const redirectTo = req.headers.origin || PORTAL_URL;
+    const { data, error } = await sb.auth.admin.generateLink({
+      type: "invite",
+      email: address,
+      options: { data: userData || {}, redirectTo },
     });
-
-    const { data, error } = await supabaseAdmin.auth.admin.inviteUserByEmail(email, {
-      data: userData || {},
-      redirectTo: req.headers.origin || "http://localhost:3000"
-    });
-
     if (error) {
+      if (error.code === "email_exists" || /already.*registered/i.test(error.message)) {
+        return res.status(409).json({ error: "Dit e-mailadres heeft al een account. Maak een nieuwe link via Accountbeheer." });
+      }
       throw error;
     }
 
     // De databaseregels lezen de rol uit app_metadata: die kan een gebruiker niet zelf wijzigen
     const isClientInvite = userData?.role === "client" && userData?.client_id;
     if (isClientInvite || userData?.role === "agency") {
-      const { error: roleError } = await supabaseAdmin.auth.admin.updateUserById(data.user.id, {
+      const { error: roleError } = await sb.auth.admin.updateUserById(data.user.id, {
         app_metadata: isClientInvite ? { role: "client", client_id: userData.client_id } : { role: "agency" },
       });
       if (roleError) throw roleError;
+    }
+
+    const template = readMailSettings().graaf_email_templates?.portal_invite;
+    const values = {
+      klantnaam: String(userData?.name || req.body.clientName || "klant"),
+      bedrijfsnaam: String(req.body.clientName || "je bedrijf"),
+      portaal_link: data.properties.action_link,
+    };
+    const body = template?.body?.includes("{portaal_link}") ? template.body : DEFAULT_INVITE_BODY;
+    try {
+      await sendClientMail(
+        address,
+        fillTemplate(template?.subject || DEFAULT_INVITE_SUBJECT, values),
+        fillTemplate(body, values),
+        "Account activeren"
+      );
+    } catch (mailError) {
+      // Dan liever de standaardmail van Supabase (Engels) dan geen uitnodiging
+      console.error("Eigen uitnodigingsmail mislukt, Supabase verstuurt ze:", mailError);
+      const { error: fallbackError } = await sb.auth.admin.inviteUserByEmail(address, { data: userData || {}, redirectTo });
+      if (fallbackError) {
+        return res.status(502).json({
+          error: "Het account is aangemaakt, maar de uitnodigingsmail kon niet verstuurd worden. Probeer het opnieuw of kopieer de link via Accountbeheer.",
+        });
+      }
     }
 
     res.json({ success: true, user: data.user });
@@ -1475,8 +1362,10 @@ app.get("/api/billit/quarter", async (req, res) => {
       fetch(`https://api.billit.be/v1/orders?%24filter=${costFilter}&%24orderby=OrderDate%20desc&%24top=120`, { headers }),
     ]);
 
-    const incJson: any = incRes.ok ? await incRes.json() : { Items: [] };
-    const costJson: any = costRes.ok ? await costRes.json() : { Items: [] };
+    // Een storing is geen leeg kwartaal: anders worden bewaarde instellingen met niets overschreven
+    if (!incRes.ok || !costRes.ok) throw new Error(`Billit antwoordt niet (HTTP ${incRes.ok ? costRes.status : incRes.status})`);
+    const incJson: any = await incRes.json();
+    const costJson: any = await costRes.json();
 
     const normalize = (o: any) => {
       const sign = o.OrderType === "CreditNote" ? -1 : 1;
@@ -1512,6 +1401,32 @@ app.get("/api/billit/quarter", async (req, res) => {
   } catch (error: any) {
     console.error("Billit quarter error:", error);
     res.status(500).json({ success: false, error: error?.message || "Kon Billit kwartaaldata niet ophalen" });
+  }
+});
+
+// Actueel saldo van de bankrekening die in Billit gekoppeld is
+let bankBalanceCache: { at: number; balance: number | null } | null = null;
+app.get("/api/billit/bank-balance", async (req, res) => {
+  try {
+    const apiKey = process.env.BILLIT_API_KEY;
+    const acct = apiKey ? await getBillitAccountInfo() : null;
+    if (!apiKey || !acct) return res.json({ success: true, balance: null });
+    if (req.query.refresh !== "1" && bankBalanceCache && Date.now() - bankBalanceCache.at < 60_000) {
+      return res.json({ success: true, balance: bankBalanceCache.balance });
+    }
+    const r = await fetch(`https://api.billit.be/v1/parties/${acct.partyId}`, { headers: { apiKey, Accept: "application/json" } });
+    if (!r.ok) throw new Error(`Billit parties HTTP ${r.status}`);
+    const party: any = await r.json();
+    // Een rekening zonder bankkoppeling heeft geen Saldo: dat is onbekend, niet nul
+    const known = (party.BankAccounts || []).filter(
+      (b: any) => typeof b.Saldo === "number" && (!b.Currency || b.Currency === "EUR")
+    );
+    const balance = known.length ? Math.round(known.reduce((sum: number, b: any) => sum + b.Saldo, 0) * 100) / 100 : null;
+    bankBalanceCache = { at: Date.now(), balance };
+    res.json({ success: true, balance });
+  } catch (error: any) {
+    console.error("Billit bank balance error:", error);
+    res.status(502).json({ success: false, error: "Kon het banksaldo niet ophalen" });
   }
 });
 
@@ -1626,6 +1541,25 @@ app.get("/api/billit/year", async (req, res) => {
       quarters[qi].kostenIncl = r2(quarters[qi].kostenIncl + incl);
       quarters[qi].btwKosten = r2(quarters[qi].btwKosten + deductibleVat);
       quarters[qi].aantalAankoop += 1;
+    }
+
+    // Handmatige lijnen en sociale bijdragen staan niet in Billit
+    const store = readPortalStore();
+    for (const q of quarters) {
+      const saved = store.btwPeriods?.[`${year}-Q${q.quarter}`];
+      for (const line of (saved?.incomes || []).filter((l) => l.source === "manual")) {
+        q.omzetExcl = r2(q.omzetExcl + line.exclVat);
+        q.omzetIncl = r2(q.omzetIncl + line.inclVat);
+        q.btwInkomsten = r2(q.btwInkomsten + line.vatAmount);
+      }
+      for (const line of (saved?.costs || []).filter((l) => l.source === "manual")) {
+        q.kostenExcl = r2(q.kostenExcl + line.exclVat);
+        q.kostenIncl = r2(q.kostenIncl + line.inclVat);
+        q.btwKosten = r2(q.btwKosten + line.vatAmount * ((line.deductiblePct ?? 100) / 100));
+      }
+      const social = saved?.socialAmount ?? store.socialContribution ?? 0;
+      q.kostenExcl = r2(q.kostenExcl + social);
+      q.kostenIncl = r2(q.kostenIncl + social);
     }
 
     for (const q of quarters) {
@@ -2202,6 +2136,7 @@ async function portalStateForClient(store: ReturnType<typeof readPortalStore>, c
 
   return {
     taskPhases: pick(store.taskPhases, (tasks || []).map((t: any) => String(t.id))),
+    taskClients: pick(store.taskClients, (tasks || []).map((t: any) => String(t.id))),
     projectPhases: pick(store.projectPhases, projectIds),
     projectStagingUrls: pick(store.projectStagingUrls, projectIds),
     projectChangeRequests: store.projectChangeRequests
@@ -2365,6 +2300,21 @@ app.post("/api/portal/change-requests", async (req, res) => {
     ...s,
     projectChangeRequests: [item, ...s.projectChangeRequests],
   }));
+  if (item.authorRole === "client") {
+    sendInternalNotification(
+      `Nieuwe aanpassing van ${body.clientName || "klant"}: ${item.title}`,
+      internalMail("Een klant heeft een aanpassing doorgegeven", [
+        ["Klant", body.clientName],
+        ["Project", body.projectName],
+        ["Pagina", item.pageName],
+        ["Toestel", item.device],
+        ["Aanpassing", item.title],
+        ["Beschrijving", item.description],
+        ["Screenshot", rawScreenshot ? "Ja, te bekijken in het portaal" : ""],
+      ]),
+      GERARD
+    );
+  }
   // Alleen de aanpassingen van dit project: de lijst bevat ook die van andere klanten
   const items = next.projectChangeRequests.filter((cr) => cr.projectId === item.projectId).map(withScreenshotUrl);
   res.json({ success: true, item: withScreenshotUrl(item), items });
@@ -2515,6 +2465,7 @@ app.post("/api/portal/leave", (req, res) => {
   const startDate = String(body.startDate);
   const endDate = String(body.endDate && body.endDate >= startDate ? body.endDate : startDate);
   const dayPart = (body.dayPart || "Volledige dag") as LeaveEntry["dayPart"];
+  const type: LeaveEntry["type"] = body.type === "Ziekte" ? "Ziekte" : "Verlof";
 
   const current = readPortalStore();
   const existingForPerson = (current.leaveEntries || []).filter((l) => l.person === person);
@@ -2529,25 +2480,25 @@ app.post("/api/portal/leave", (req, res) => {
     if (hasFull || (hasVm && hasNm)) {
       return res.status(400).json({
         success: false,
-        error: `${person} heeft op ${iso} al een volledige dag (1,0 dag) verlof staan. Je kan maximaal 1 dag per dag opnemen.`,
+        error: `${person} heeft op ${iso} al een volledige dag verlof of ziekte staan.`,
       });
     }
     if (dayPart === "Volledige dag" && (hasVm || hasNm)) {
       return res.status(400).json({
         success: false,
-        error: `${person} heeft op ${iso} al ${hasVm ? "Voormiddag" : "Namiddag"} verlof staan. Kies enkel ${hasVm ? "Namiddag" : "Voormiddag"} om op maximaal 1 dag uit te komen.`,
+        error: `${person} heeft op ${iso} al een halve dag staan (${hasVm ? "voormiddag" : "namiddag"}). Kies enkel de ${hasVm ? "namiddag" : "voormiddag"}.`,
       });
     }
     if (dayPart === "Voormiddag" && hasVm) {
       return res.status(400).json({
         success: false,
-        error: `${person} heeft op ${iso} al Voormiddag (VM) verlof gepland.`,
+        error: `${person} heeft op ${iso} al iets staan in de voormiddag.`,
       });
     }
     if (dayPart === "Namiddag" && hasNm) {
       return res.status(400).json({
         success: false,
-        error: `${person} heeft op ${iso} al Namiddag (NM) verlof gepland.`,
+        error: `${person} heeft op ${iso} al iets staan in de namiddag.`,
       });
     }
   }
@@ -2555,7 +2506,7 @@ app.post("/api/portal/leave", (req, res) => {
   const entry: LeaveEntry = {
     id: `lv-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     person,
-    type: "Verlof",
+    type,
     startDate,
     endDate,
     dayPart,
@@ -2948,6 +2899,7 @@ async function ensureMonthlyProjectFromQuote(quote: any): Promise<{ created: boo
     billingCycle: allYearly ? "yearly" : "monthly",
     startDate: new Date().toISOString().slice(0, 10),
     minMonths: Math.max(0, Number(quote.minMonths ?? 3)),
+    endDate: retainerEndDate(today(), Math.max(0, Number(quote.minMonths ?? 3))),
     status: "Actief",
     owner,
     billitMatchName: companyName,
@@ -2996,6 +2948,11 @@ app.post("/api/portal/monthly-projects", (req, res) => {
     billingCycle: body.billingCycle === "yearly" ? "yearly" : "monthly",
     startDate: String(body.startDate || new Date().toISOString().slice(0, 10)),
     minMonths: Math.max(0, Number(body.minMonths ?? 3)),
+    // Zonder keuze volgt de einddatum uit de minimumduur; leeg betekent doorlopend
+    endDate:
+      body.endDate === undefined
+        ? retainerEndDate(String(body.startDate || today()), Math.max(0, Number(body.minMonths ?? 3)))
+        : /^\d{4}-\d{2}-\d{2}$/.test(body.endDate) ? body.endDate : "",
     status: body.status || "Actief",
     owner: String(body.owner || "Gérard"),
     billitMatchName: String(body.billitMatchName || body.clientName),
@@ -3572,7 +3529,14 @@ app.delete("/api/onedrive/file/:itemId", async (req, res) => {
 // BTW Kwartaalcheck Periods API
 app.get("/api/portal/btw", (_req, res) => {
   const s = readPortalStore();
-  res.json({ success: true, btwPeriods: s.btwPeriods || {} });
+  res.json({ success: true, btwPeriods: s.btwPeriods || {}, socialContribution: s.socialContribution || 0 });
+});
+
+app.put("/api/portal/btw-social", (req, res) => {
+  const amount = Number(req.body?.amount);
+  if (!(amount >= 0)) return res.status(400).json({ success: false, error: "Ongeldig bedrag" });
+  updatePortalStore((s) => ({ ...s, socialContribution: amount }));
+  res.json({ success: true, socialContribution: amount });
 });
 
 app.put("/api/portal/btw/:periodId", (req, res) => {
@@ -3587,6 +3551,8 @@ app.put("/api/portal/btw/:periodId", (req, res) => {
     costs: Array.isArray(body.costs) ? body.costs : [],
     dismissedBillitIds: Array.isArray(body.dismissedBillitIds) ? body.dismissedBillitIds : [],
     notes: String(body.notes || ""),
+    ...(Number(body.socialAmount) >= 0 && body.socialAmount != null ? { socialAmount: Number(body.socialAmount) } : {}),
+    socialPaid: Boolean(body.socialPaid),
     updatedAt: new Date().toISOString(),
   };
   const next = updatePortalStore((s) => ({
@@ -3994,18 +3960,54 @@ app.post("/api/buffer/post/:postId/review", (req, res) => {
 });
 
 app.post("/api/portal/notify-event", (req, res) => {
-  const { type, clientName, title, description } = req.body || {};
-  if (type === "ticket_created") {
+  const { type, clientName, title, description, ticketType } = req.body || {};
+  if (type === "ticket_created" || type === "ticket_updated") {
+    const isNew = type === "ticket_created";
     sendInternalNotification(
-      `[Nieuw Support Ticket] ${clientName || "Klant"}: ${title || "Ticket"}`,
-      `<h3>Nieuw Support Ticket via Klantenportaal</h3>
-       <p><strong>Klant:</strong> ${escapeHtml(clientName || "Onbekend")}</p>
-       <p><strong>Onderwerp:</strong> ${escapeHtml(title || "—")}</p>
-       ${description ? `<p><strong>Beschrijving:</strong><br/>${escapeHtml(description).replace(/\n/g, "<br/>")}</p>` : ""}`
-    ).catch(() => {});
+      `${isNew ? "Nieuw ticket" : "Ticket aangepast"} van ${clientName || "klant"}: ${title || "zonder titel"}`,
+      internalMail(isNew ? "Een klant heeft een ticket aangemaakt" : "Een klant heeft een ticket aangepast", [
+        ["Klant", clientName || "Onbekend"],
+        ["Onderwerp", title],
+        ["Soort", ticketType],
+        ["Beschrijving", description],
+      ]),
+      GERARD
+    );
   }
   res.json({ success: true });
 });
+
+registerProjectRoutes(app, supabaseAdmin);
+
+/** PowerPoint naar PDF via OneDrive: het bestand staat daar enkel tijdens het omzetten. */
+async function convertPresentationToPdf(file: Buffer, fileName: string): Promise<Buffer> {
+  const fail = (userMessage: string) => Object.assign(new Error(userMessage), { userMessage });
+  const cfg = getOneDriveConfig();
+  if (!cfg.configured) throw fail("PowerPoint omzetten lukt enkel met de OneDrive-koppeling. Sla de presentatie op als PDF en upload die.");
+  const token = await getOneDriveAccessToken();
+  const headers = { Authorization: `Bearer ${token}` };
+  const folder = await ensureOneDriveFolderPath(cfg.userEmail, token, [cfg.rootFolder, "_Omzetten"].filter(Boolean));
+  const items = `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(cfg.userEmail)}/drive/items`;
+  const session = await fetch(`${items}/${folder.id}:/${encodeURIComponent(`${Date.now()}-${fileName.replace(/[^\w.-]+/g, "_")}`)}:/createUploadSession`, {
+    method: "POST",
+    headers: { ...headers, "Content-Type": "application/json" },
+    body: "{}",
+  }).then((r) => r.json() as any);
+  if (!session?.uploadUrl) throw fail("De PowerPoint kon niet omgezet worden. Sla ze op als PDF en upload die.");
+  const uploaded: any = await fetch(session.uploadUrl, {
+    method: "PUT",
+    headers: { "Content-Range": `bytes 0-${file.length - 1}/${file.length}` },
+    body: file,
+  }).then((r) => r.json());
+  if (!uploaded?.id) throw fail("De PowerPoint kon niet omgezet worden. Sla ze op als PDF en upload die.");
+  try {
+    const pdf = await fetch(`${items}/${uploaded.id}/content?format=pdf`, { headers });
+    if (!pdf.ok) throw fail("De PowerPoint kon niet omgezet worden. Sla ze op als PDF en upload die.");
+    return Buffer.from(await pdf.arrayBuffer());
+  } finally {
+    fetch(`${items}/${uploaded.id}`, { method: "DELETE", headers }).catch(() => {});
+  }
+}
 
 async function startServer() {
   // Hydrate or back up portal_store.json & app_settings.json to private Supabase Storage
@@ -4031,6 +4033,14 @@ async function startServer() {
 
   app.listen(PORT, "0.0.0.0", () => {
     console.log(`Studio Graaf server active on http://0.0.0.0:${PORT}`);
+    // Alleen online: anders zou een lokale server klanten een tweede keer mailen
+    if (process.env.RENDER) {
+      startDeadlineReminders(supabaseAdmin);
+      getTransporter()
+        .then((mailer) => mailer.verify())
+        .then(() => console.log("[Mail] Verbinding met de mailserver werkt"))
+        .catch((e) => console.error("[Mail] Geen verbinding met de mailserver:", e?.message));
+    }
   });
 }
 

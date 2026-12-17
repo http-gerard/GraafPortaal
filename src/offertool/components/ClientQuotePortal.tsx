@@ -23,6 +23,8 @@ import { generatePdfDocument } from '../services/pdfService';
 import { sendTelemetryEvent, detectDeviceInfo } from '../services/telemetryService';
 import { buildDefaultSlidesFromQuote, StudioGraafSlide } from '../data/studioGraafSkill';
 import { StudioGraafSlideCanvas } from './StudioGraafSlideCanvas';
+import { CustomPresentation } from './CustomPresentation';
+import { submitSignature } from '../utils/signature';
 
 interface ClientQuotePortalProps {
   quote: QuoteData;
@@ -52,6 +54,10 @@ export const ClientQuotePortal: React.FC<ClientQuotePortalProps> = ({
       ? quote.presentationSlides
       : buildDefaultSlidesFromQuote(quote, { minMonths: quote.minMonths ?? 3, externalPartner: quote.externalPartner ?? false });
 
+  // Aantal pagina's van een eigen presentatie; 0 zolang die laadt of bij een HTML-presentatie
+  const [customPages, setCustomPages] = useState(0);
+  const slideCount = quote.customPresentation ? customPages : clientSlides.length;
+
   const [isSigningOpen, setIsSigningOpen] = useState(false);
 
   // Keyboard navigation (Left/Right arrows) for clean click-through presentation
@@ -59,12 +65,12 @@ export const ClientQuotePortal: React.FC<ClientQuotePortalProps> = ({
     if (clientTab !== 'presentation') return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (isSigningOpen) return;
-      if (e.key === 'ArrowRight') setSlideIdx((i) => Math.min(clientSlides.length - 1, i + 1));
+      if (e.key === 'ArrowRight') setSlideIdx((i) => Math.min(Math.max(0, slideCount - 1), i + 1));
       if (e.key === 'ArrowLeft') setSlideIdx((i) => Math.max(0, i - 1));
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [clientTab, clientSlides.length, isSigningOpen]);
+  }, [clientTab, slideCount, isSigningOpen]);
   const [signerName, setSignerName] = useState(quote.client.contactPerson || '');
   const [signerTitle, setSignerTitle] = useState(quote.client.jobTitle || 'Zaakvoerder');
   const [signerEmail, setSignerEmail] = useState(quote.client.email || '');
@@ -79,6 +85,7 @@ export const ClientQuotePortal: React.FC<ClientQuotePortalProps> = ({
     setSignerEmail(quote.client.email || '');
   }, [quote]);
   const [isSubmittingSignature, setIsSubmittingSignature] = useState(false);
+  const [signError, setSignError] = useState('');
   const [isExportingPdf, setIsExportingPdf] = useState(false);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -149,10 +156,8 @@ export const ClientQuotePortal: React.FC<ClientQuotePortalProps> = ({
   useEffect(() => {
     const sections = [
       { id: 'section-intro', key: 'intro' },
-      { id: 'section-value', key: 'value' },
       { id: 'section-scope', key: 'scope' },
       { id: 'section-pricing', key: 'pricing' },
-      { id: 'section-timeline', key: 'timeline' },
       { id: 'section-signature', key: 'signature' }
     ];
 
@@ -282,50 +287,27 @@ export const ClientQuotePortal: React.FC<ClientQuotePortalProps> = ({
   const handleConfirmSignature = async () => {
     if (!signerName || !signerEmail || !termsAccepted) return;
     setIsSubmittingSignature(true);
+    setSignError('');
 
     let sigImage = '';
     if (canvasRef.current && hasDrawn) {
       sigImage = canvasRef.current.toDataURL('image/png');
     }
 
-    const signature: DigitalSignature = {
-      signedBy: signerName,
-      jobTitle: signerTitle,
-      email: signerEmail,
-      signedAt: new Date().toISOString(),
-      signatureImage: sigImage,
-      termsAccepted: true,
-      confirmationSentToClient: true,
-      confirmationSentToStudioGraaf: true
-    };
-
-    // Optimistically update the quote object so the PDF generator has it immediately
-    quote.digitalSignature = signature;
-    quote.status = 'akkoord';
-
-    // Send telemetry event
-    await sendTelemetryEvent({
-      quoteId: quote.id,
-      eventType: 'quote_signed',
-      deviceInfo: deviceInfoRef.current,
-      location: `${quote.client.city || 'Vlaanderen'}, België`,
-      actionDescription: `Offerte definitief ondertekend door ${signerName}`,
-      details: `Bedrag: €${totalOneOffExclVat.toLocaleString('nl-BE')} excl. BTW • Bevestiging verzonden`
-    });
-
-    // Notify backend
-    fetch('/api/signature/notify', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        quoteId: quote.id,
-        quoteNumber: quote.quoteNumber,
-        projectName: quote.projectName,
-        clientName: signerName,
-        clientEmail: signerEmail,
-        signatureData: signature
-      })
-    }).catch(console.error);
+    // Pas "getekend" tonen wanneer de server de handtekening echt bewaard heeft
+    let signature: DigitalSignature;
+    try {
+      signature = await submitSignature(quote.id, {
+        signedBy: signerName,
+        jobTitle: signerTitle,
+        email: signerEmail,
+        signatureImage: sigImage,
+      });
+    } catch (e: any) {
+      setSignError(e.message);
+      setIsSubmittingSignature(false);
+      return;
+    }
 
     // Trigger confetti
     try {
@@ -435,7 +417,9 @@ export const ClientQuotePortal: React.FC<ClientQuotePortalProps> = ({
       {/* Interactive Presentation Deck View (clean click-through, no slide overview strip) */}
       {clientTab === 'presentation' && (
         <div className="max-w-5xl mx-auto w-full px-4 sm:px-6 py-8 space-y-5 flex-1 flex flex-col justify-center">
-          {clientSlides[slideIdx] && (
+          {quote.customPresentation ? (
+            <CustomPresentation quoteId={quote.id} file={quote.customPresentation} page={slideIdx} onPageCount={setCustomPages} />
+          ) : clientSlides[slideIdx] && (
             <StudioGraafSlideCanvas
               slide={clientSlides[slideIdx]}
               slideIndex={slideIdx}
@@ -445,7 +429,7 @@ export const ClientQuotePortal: React.FC<ClientQuotePortalProps> = ({
           )}
 
           <div className="flex flex-wrap items-center justify-between gap-3 bg-white border border-line rounded-control p-3">
-            <div className="flex items-center gap-2">
+            {slideCount > 0 && <div className="flex items-center gap-2">
               <button
                 onClick={() => setSlideIdx((i) => Math.max(0, i - 1))}
                 disabled={slideIdx === 0}
@@ -454,16 +438,16 @@ export const ClientQuotePortal: React.FC<ClientQuotePortalProps> = ({
                 ← Vorige
               </button>
               <span className="text-xs font-semibold text-ink-muted px-2 tabular-nums">
-                {slideIdx + 1} / {clientSlides.length}
+                {slideIdx + 1} / {slideCount}
               </span>
               <button
-                onClick={() => setSlideIdx((i) => Math.min(clientSlides.length - 1, i + 1))}
-                disabled={slideIdx >= clientSlides.length - 1}
+                onClick={() => setSlideIdx((i) => Math.min(slideCount - 1, i + 1))}
+                disabled={slideIdx >= slideCount - 1}
                 className="px-3.5 min-h-11 py-1.5 sm:min-h-9 rounded-control bg-ink hover:bg-ink/85 text-sm font-medium text-white disabled:opacity-40 cursor-pointer"
               >
                 Volgende →
               </button>
-            </div>
+            </div>}
 
             <div className="flex items-center gap-2">
               {urlShareMode === 'both' && (
@@ -550,51 +534,11 @@ export const ClientQuotePortal: React.FC<ClientQuotePortalProps> = ({
           )}
         </section>
 
-        {/* Section: Strategic Value & Approach */}
-        <section id="section-value" className="bg-white border border-line rounded-md p-6 sm:p-8 space-y-5">
-          <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-md bg-selected text-ink flex items-center justify-center font-semibold text-xs">
-              01
-            </div>
-            <div>
-              <h2 className="text-base font-semibold text-ink">
-                Strategische Meerwaarde & Aanpak
-              </h2>
-              <p className="text-xs text-ink-muted">
-                Waarom Studio Graaf de juiste partner is voor {quote.client.companyName}
-              </p>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div className="p-4 rounded-card bg-canvas border border-line space-y-1.5">
-              <span className="text-xs font-semibold text-ink-muted block">Snelheid & Maatwerk</span>
-              <p className="text-xs text-ink-muted leading-relaxed">
-                Geen logge standaard templates, maar ultrasnelle, doelgerichte digitale tools op maat van jouw sector.
-              </p>
-            </div>
-
-            <div className="p-4 rounded-card bg-canvas border border-line space-y-1.5">
-              <span className="text-xs font-semibold text-ink-muted block">Conversie & Impact</span>
-              <p className="text-xs text-ink-muted leading-relaxed">
-                Elk ontwerpelement is strategisch ontworpen om bezoekers direct om te zetten in trouwe klanten en leads.
-              </p>
-            </div>
-
-            <div className="p-4 rounded-card bg-canvas border border-line space-y-1.5">
-              <span className="text-xs font-semibold text-ink-muted block">Eerlijk & Transparant</span>
-              <p className="text-xs text-ink-muted leading-relaxed">
-                Duidelijke vaste prijzen, transparante communicatie en continue ondersteuning na oplevering.
-              </p>
-            </div>
-          </div>
-        </section>
-
         {/* Section: Scope & Deliverables */}
         <section id="section-scope" className="bg-white border border-line rounded-md p-6 sm:p-8 space-y-5">
           <div className="flex items-center gap-3">
             <div className="w-8 h-8 rounded-md bg-selected text-ink flex items-center justify-center font-semibold text-xs">
-              02
+              01
             </div>
             <div>
               <h2 className="text-base font-semibold text-ink">
@@ -647,7 +591,7 @@ export const ClientQuotePortal: React.FC<ClientQuotePortalProps> = ({
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
               <div className="w-8 h-8 rounded-md bg-selected text-ink flex items-center justify-center font-semibold text-xs">
-                03
+                02
               </div>
               <div>
                 <h2 className="text-base font-semibold text-ink">
@@ -696,46 +640,13 @@ export const ClientQuotePortal: React.FC<ClientQuotePortalProps> = ({
           </p>
         </section>
 
-        {/* Section: Timeline & Milestones */}
-        <section id="section-timeline" className="bg-white border border-line rounded-md p-6 sm:p-8 space-y-5">
-          <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-md bg-selected text-ink flex items-center justify-center font-semibold text-xs">
-              04
-            </div>
-            <div>
-              <h2 className="text-base font-semibold text-ink">
-                Projectplanning & Fasering
-              </h2>
-              <p className="text-xs text-ink-muted">
-                Gestructureerde doorloop in 4 duidelijke stappen
-              </p>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {(quote.timelinePhases || []).map((phase) => (
-              <div key={phase.id} className="p-4 rounded-card bg-canvas border border-line space-y-2 text-xs">
-                <div className="flex items-center justify-between">
-                  <span className="font-semibold text-ink">Fase {phase.phaseNumber}: {phase.title}</span>
-                  <span className="text-xs font-semibold px-2 py-0.5 rounded-md bg-selected text-ink-muted">
-                    {phase.duration}
-                  </span>
-                </div>
-                <p className="text-ink-muted leading-relaxed">
-                  {phase.description}
-                </p>
-              </div>
-            ))}
-          </div>
-        </section>
-
         {/* Section: Digital Acceptance & Signature */}
         <section id="section-signature" className="bg-ink text-white rounded-md p-6 sm:p-10 shadow-overlay space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <div className="flex items-center gap-2">
                 <ShieldCheck className="w-5 h-5 text-accent" />
-                <h2 className="text-base font-semibold text-ink">
+                <h2 className="text-base font-semibold text-white">
                   Digitaal Akkoord & Bevestiging
                 </h2>
               </div>
@@ -760,7 +671,7 @@ export const ClientQuotePortal: React.FC<ClientQuotePortalProps> = ({
                   });
                   setIsSigningOpen(true);
                 }}
-                className="flex items-center justify-center gap-2 px-3.5 min-h-11 py-1.5 sm:min-h-9 rounded-control bg-ink hover:bg-ink/85 text-white text-sm font-medium transition-colors cursor-pointer"
+                className="flex items-center justify-center gap-2 px-3.5 min-h-11 py-1.5 sm:min-h-9 rounded-control bg-accent hover:bg-accent/85 text-ink text-sm font-medium transition-colors cursor-pointer"
               >
                 <PenTool className="w-4 h-4" />
                 <span>Offerte Nu Digitaal Ondertekenen</span>
@@ -866,6 +777,12 @@ export const ClientQuotePortal: React.FC<ClientQuotePortalProps> = ({
                   Ik verklaar bevoegd te zijn om namens <strong>{quote.client.companyName}</strong> akkoord te gaan met dit offertevoorstel en de betalingsvoorwaarden van Studio Graaf.
                 </span>
               </label>
+
+              {signError && (
+                <p role="alert" className="p-3 rounded-control bg-danger-soft border border-danger/25 text-danger text-xs font-semibold">
+                  {signError}
+                </p>
+              )}
 
               {/* Submit button */}
               <button

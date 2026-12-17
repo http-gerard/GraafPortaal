@@ -33,6 +33,7 @@ import { ClientModal } from './ClientModal';
 import { TicketModal } from './TicketModal';
 import { SocialContentCalendar } from './SocialContentCalendar';
 import { MonthlyProject, TicketCreditAccount, fetchPortalState, formatEuro, formatCredits } from '../lib/portalApi';
+import { localToday, retainerEnd, retainerTerm } from '../lib/retainers';
 import { MONTHLY_PRESETS } from '../lib/monthlyPresets';
 
 interface ClientDetailsProps {
@@ -668,6 +669,11 @@ export const ClientDetails = ({ clientId, onNavigateToProject, onNavigateToMonth
                               </span>
                             )}
                             {mp.minMonths > 0 && <span className="ml-2">· Min. {mp.minMonths} mnd</span>}
+                          </div>
+                          <div className="text-xs text-ink-muted mt-0.5">
+                            {retainerEnd(mp)
+                              ? `Loopt tot ${formatDate(retainerEnd(mp))} (${retainerTerm(retainerEnd(mp), localToday()).label.toLowerCase()})`
+                              : 'Doorlopend, zonder einddatum'}
                           </div>
                         </div>
                         <div className="flex items-center gap-1.5">

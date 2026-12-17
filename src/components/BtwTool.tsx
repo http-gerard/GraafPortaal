@@ -12,9 +12,11 @@ import {
   CalendarClock,
   BarChart3,
   ChevronRight,
+  Trash2,
 } from 'lucide-react';
 import { Card, Button } from './UI';
 import { BtwLineItem, BtwPeriod, formatEuro } from '../lib/portalApi';
+import { ManualLineForm, SocialContributionCard } from './BtwExtras';
 
 interface YearQuarterRow {
   quarter: number;
@@ -44,6 +46,8 @@ const QUARTER_LABELS: Record<number, string> = {
   3: 'Q3 (Jul – Sep)',
   4: 'Q4 (Okt – Dec)',
 };
+
+const isManual = (line: BtwLineItem) => line.source === 'manual';
 
 const round2 = (n: number) => Math.round((Number(n) || 0) * 100) / 100;
 
@@ -83,6 +87,17 @@ export const BtwTool: React.FC = () => {
   const [simDeductible, setSimDeductible] = React.useState<number>(100);
 
   const periodsMapRef = React.useRef<Record<string, BtwPeriod>>({});
+  const activePeriodRef = React.useRef(periodId);
+  const [socialStandard, setSocialStandard] = React.useState(0);
+  const [bankBalance, setBankBalance] = React.useState<number | null>(null);
+
+  const loadBankBalance = React.useCallback((refresh = false) => {
+    fetch(`/api/billit/bank-balance${refresh ? '?refresh=1' : ''}`)
+      .then((r) => r.json())
+      .then((d) => setBankBalance(d.success ? d.balance : null))
+      .catch(() => setBankBalance(null));
+  }, []);
+  React.useEffect(() => loadBankBalance(), [loadBankBalance]);
 
   const flash = (msg: string) => {
     setToast(msg);
@@ -107,9 +122,12 @@ export const BtwTool: React.FC = () => {
           (bc: any) => !(bc.inclVat === 0 && bc.exclVat === 0)
         );
 
+        // Tijdens het laden kan er een handmatige lijn bijgekomen zijn: neem de laatste stand
+        const latest = periodsMapRef.current[targetId] || basePeriod;
+
         // Preserve any saved deductiblePct per Billit purchase invoice (e.g. 50% for car costs)
         const prevDeductibleByOrder = new Map<string, number>();
-        (basePeriod.costs || []).forEach((c) => {
+        (latest.costs || []).forEach((c) => {
           if (c.billitOrderId && c.deductiblePct !== undefined) {
             prevDeductibleByOrder.set(c.billitOrderId, c.deductiblePct);
           }
@@ -148,16 +166,17 @@ export const BtwTool: React.FC = () => {
         }));
 
         const mergedPeriod: BtwPeriod = {
-          ...basePeriod,
+          ...latest,
           id: targetId,
           year,
           quarter,
-          incomes,
-          costs,
+          incomes: [...incomes, ...(latest.incomes || []).filter(isManual)],
+          costs: [...costs, ...(latest.costs || []).filter(isManual)],
           updatedAt: new Date().toISOString(),
         };
 
-        setPeriod(mergedPeriod);
+        // Intussen een ander kwartaal gekozen? Dan dit niet meer tonen
+        if (activePeriodRef.current === targetId) setPeriod(mergedPeriod);
         periodsMapRef.current = { ...periodsMapRef.current, [targetId]: mergedPeriod };
         setBillitSyncedLabel(`Billit live: ${incomes.length} inkomsten · ${costs.length} kosten`);
 
@@ -214,6 +233,7 @@ export const BtwTool: React.FC = () => {
       .then((d) => {
         if (d.success && d.btwPeriods) {
           periodsMapRef.current = d.btwPeriods;
+          setSocialStandard(d.socialContribution || 0);
         }
       })
       .catch(console.error)
@@ -228,27 +248,51 @@ export const BtwTool: React.FC = () => {
       return;
     }
     const base = periodsMapRef.current[periodId] || makeEmptyPeriod(selectedYear, selectedQuarter);
+    periodsMapRef.current = { ...periodsMapRef.current, [periodId]: base };
+    activePeriodRef.current = periodId;
     setPeriod(base);
     setSimExcl(0);
     syncBillitForQuarter(selectedYear, selectedQuarter, base, false);
   }, [storeReady, viewMode, periodId, selectedYear, selectedQuarter, syncBillitForQuarter, syncBillitForYear]);
 
-  // Allow adjusting deductible % on a purchase invoice (e.g. 50% car expense) while keeping figures read-only from Billit
-  const handleDeductibleChange = (costId: string, pct: number) => {
-    setPeriod((prev) => {
-      const next: BtwPeriod = {
-        ...prev,
-        costs: prev.costs.map((c) => (c.id === costId ? { ...c, deductiblePct: pct } : c)),
-        updatedAt: new Date().toISOString(),
-      };
-      periodsMapRef.current = { ...periodsMapRef.current, [periodId]: next };
-      fetch(`/api/portal/btw/${periodId}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(next),
-      }).catch(() => {});
-      return next;
-    });
+  // Wijzigt het gekozen kwartaal en bewaart het; Billit-facturen zelf blijven zoals ze in Billit staan
+  const updatePeriod = (change: (current: BtwPeriod) => Partial<BtwPeriod>) => {
+    const current = periodsMapRef.current[periodId] || period;
+    const next: BtwPeriod = { ...current, ...change(current), updatedAt: new Date().toISOString() };
+    periodsMapRef.current = { ...periodsMapRef.current, [periodId]: next };
+    setPeriod(next);
+    fetch(`/api/portal/btw/${periodId}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(next),
+    })
+      .then((r) => {
+        if (!r.ok) throw new Error();
+      })
+      .catch(() => setSaveError('Je wijziging is niet bewaard. Controleer je verbinding en probeer het opnieuw.'));
+    setSaveError('');
+  };
+  const [saveError, setSaveError] = React.useState('');
+
+  const updateLine = (list: 'incomes' | 'costs', id: string, patch: Partial<BtwLineItem>) =>
+    updatePeriod((p) => ({ [list]: p[list].map((line) => (line.id === id ? { ...line, ...patch } : line)) }));
+  const addLine = (list: 'incomes' | 'costs', line: BtwLineItem) => updatePeriod((p) => ({ [list]: [...p[list], line] }));
+  const removeLine = (list: 'incomes' | 'costs', id: string) =>
+    updatePeriod((p) => ({ [list]: p[list].filter((line) => line.id !== id) }));
+
+  const saveSocialStandard = async (amount: number) => {
+    const previous = socialStandard;
+    setSocialStandard(amount);
+    setSaveError('');
+    const res = await fetch('/api/portal/btw-social', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ amount }),
+    }).catch(() => null);
+    if (!res?.ok) {
+      setSocialStandard(previous);
+      setSaveError('De sociale bijdragen zijn niet bewaard. Probeer het opnieuw.');
+    }
   };
 
   // Exact VAT & Cashflow calculations
@@ -260,8 +304,9 @@ export const BtwTool: React.FC = () => {
   );
   const unpaidIncomeIncl = round2(totalIncomeIncl - paidIncomeIncl);
 
-  const totalCostIncl = round2(period.costs.reduce((s, c) => s + (Number(c.inclVat) || 0), 0));
-  const totalCostExcl = round2(period.costs.reduce((s, c) => s + (Number(c.exclVat) || 0), 0));
+  const socialAmount = period.socialAmount ?? socialStandard;
+  const totalCostIncl = round2(socialAmount + period.costs.reduce((s, c) => s + (Number(c.inclVat) || 0), 0));
+  const totalCostExcl = round2(socialAmount + period.costs.reduce((s, c) => s + (Number(c.exclVat) || 0), 0));
   const totalCostDeductibleVat = round2(
     period.costs.reduce((s, c) => s + (Number(c.vatAmount) || 0) * ((c.deductiblePct ?? 100) / 100), 0)
   );
@@ -280,14 +325,23 @@ export const BtwTool: React.FC = () => {
   const spendToZeroExcl = vatNetToPay > 0 ? round2(vatNetToPay / 0.21) : 0;
   const spendToZeroIncl = vatNetToPay > 0 ? round2((vatNetToPay / 0.21) * 1.21) : 0;
 
-  const cashLeftNow = round2(totalIncomeIncl - totalCostIncl - Math.max(0, vatNetToPay));
-  const cashLeftAfterZeroSpend = round2(totalIncomeIncl - totalCostIncl - spendToZeroIncl);
+  // Met het banksaldo: wat al betaald is, is er al af. Enkel openstaande kosten en btw gaan er nog af.
+  // Na de btw-deadline is een kwartaal afgesloten en zegt het saldo van vandaag er niets meer over.
+  const openCostIncl = round2(
+    (period.socialPaid ? 0 : socialAmount) +
+      period.costs.filter((c) => !c.billitPaid).reduce((s, c) => s + (Number(c.inclVat) || 0), 0)
+  );
+  const usesBank = bankBalance !== null && daysToDeadline >= 0;
+  const cashBase = usesBank ? bankBalance - openCostIncl : totalIncomeIncl - totalCostIncl;
+  const vatDue = Math.max(0, vatNetToPay);
+  const cashLeftNow = round2(cashBase - vatDue);
+  const cashLeftAfterZeroSpend = round2(cashBase - spendToZeroIncl);
 
   // Simulator
   const simVatAdded = round2(simExcl * (simVatRate / 100) * (simDeductible / 100));
   const simInclCost = round2(simExcl * (1 + simVatRate / 100));
   const simNewVatNet = round2(vatNetToPay - simVatAdded);
-  const simNewCashLeft = round2(totalIncomeIncl - totalCostIncl - simInclCost - Math.max(0, simNewVatNet));
+  const simNewCashLeft = round2(cashBase - simInclCost - Math.max(0, simNewVatNet));
 
   const vatCoveredPct =
     totalIncomeVat > 0 ? Math.min(100, Math.round((totalCostDeductibleVat / totalIncomeVat) * 100)) : 0;
@@ -308,6 +362,34 @@ export const BtwTool: React.FC = () => {
     );
   };
 
+  // Bij eigen lijnen is de status een knop; bij Billit-facturen komt ze uit Billit
+  const paidBadge = (paid: boolean, onToggle?: () => void) => {
+    const style = `inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold ${
+      paid ? 'bg-success-soft text-success' : 'bg-warning-soft text-warning'
+    }`;
+    const content = paid ? <><CheckCircle2 size={11} /> Betaald</> : <><Clock size={11} /> Openstaand</>;
+    return onToggle ? (
+      <button type="button" onClick={onToggle} title={`Zet op ${paid ? 'openstaand' : 'betaald'}`} className={`${style} min-h-11 sm:min-h-0 cursor-pointer hover:underline`}>
+        {content}
+      </button>
+    ) : (
+      <span className={style}>{content}</span>
+    );
+  };
+  const renderPaid = (line: BtwLineItem, list: 'incomes' | 'costs') =>
+    paidBadge(Boolean(line.billitPaid), isManual(line) ? () => updateLine(list, line.id, { billitPaid: !line.billitPaid }) : undefined);
+  const renderRemove = (line: BtwLineItem, list: 'incomes' | 'costs') =>
+    isManual(line) && (
+      <button
+        type="button"
+        onClick={() => removeLine(list, line.id)}
+        aria-label={`${line.description} verwijderen`}
+        className="ml-2 p-1.5 align-middle rounded-control text-ink-subtle hover:text-danger cursor-pointer"
+      >
+        <Trash2 size={13} />
+      </button>
+    );
+
   const isLoading = viewMode === 'year' ? yearLoading : billitLoading;
   const maxBarValue = React.useMemo(() => {
     if (!yearSummary?.quarters?.length) return 1;
@@ -325,6 +407,13 @@ export const BtwTool: React.FC = () => {
         <div className="p-3.5 rounded-card bg-success-soft border border-success/25 text-success text-xs font-semibold flex items-center gap-2">
           <CheckCircle2 size={16} />
           <span>{toast}</span>
+        </div>
+      )}
+
+      {saveError && (
+        <div role="alert" className="p-3.5 rounded-card bg-danger-soft border border-danger/25 text-danger text-xs font-semibold flex items-center gap-2">
+          <AlertTriangle size={16} />
+          <span>{saveError}</span>
         </div>
       )}
 
@@ -352,7 +441,7 @@ export const BtwTool: React.FC = () => {
             {viewMode === 'year' ? `Jaaroverzicht ${selectedYear}` : 'BTW Kwartaalcheck'}
           </h1>
           <p className="text-sm text-ink-muted mt-1">
-            Volledig live gevoed uit Billit (verkoop- en aankoopfacturen) — aanmaken en aanpassen gebeurt in Billit.
+            Facturen komen live uit Billit. Eigen inkomsten en kosten kan je per kwartaal toevoegen om te simuleren.
           </p>
         </div>
 
@@ -397,11 +486,11 @@ export const BtwTool: React.FC = () => {
           </div>
 
           <Button
-            onClick={() =>
-              viewMode === 'year'
-                ? syncBillitForYear(selectedYear, true)
-                : syncBillitForQuarter(selectedYear, selectedQuarter, period, true)
-            }
+            onClick={() => {
+              loadBankBalance(true);
+              if (viewMode === 'year') syncBillitForYear(selectedYear, true);
+              else syncBillitForQuarter(selectedYear, selectedQuarter, period, true);
+            }}
             disabled={isLoading}
             className="gap-1.5"
           >
@@ -450,7 +539,7 @@ export const BtwTool: React.FC = () => {
             <Card className="p-6 border border-line flex flex-col justify-between bg-white">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-ink-subtle">
-                  Jaarresultaat {selectedYear}
+                  Winst {selectedYear}
                 </span>
                 <span
                   className={`text-xs font-semibold px-2 py-0.5 rounded-md ${
@@ -507,7 +596,7 @@ export const BtwTool: React.FC = () => {
               <div>
                 <h2 className="text-base font-semibold text-ink flex items-center gap-2">
                   <BarChart3 size={18} className="text-ink" />
-                  Omzet, Kosten & Resultaat per kwartaal ({selectedYear})
+                  Omzet, kosten en winst per kwartaal ({selectedYear})
                 </h2>
                 <p className="text-xs text-ink-muted">
                   Bedragen excl. btw — klik op een kwartaal om direct de facturen te bekijken.
@@ -521,7 +610,7 @@ export const BtwTool: React.FC = () => {
                   <span className="w-2.5 h-2.5 rounded-md bg-line-strong" /> Kosten excl.
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="w-2.5 h-2.5 rounded-md bg-success" /> Resultaat
+                  <span className="w-2.5 h-2.5 rounded-md bg-success" /> Winst
                 </span>
               </div>
             </div>
@@ -579,7 +668,7 @@ export const BtwTool: React.FC = () => {
                               q.resultaatExcl >= 0 ? 'bg-success' : 'bg-danger'
                             }`}
                             style={{ height: `${q.resultaatExcl !== 0 ? Math.max(6, resH) : 2}%` }}
-                            title={`Resultaat: ${formatEuro(q.resultaatExcl)}`}
+                            title={`Winst: ${formatEuro(q.resultaatExcl)}`}
                           />
                         </div>
                       </div>
@@ -594,7 +683,7 @@ export const BtwTool: React.FC = () => {
                           <span className="font-semibold text-ink-muted">{formatEuro(q.kostenExcl)}</span>
                         </div>
                         <div className="flex justify-between pt-1 border-t border-line">
-                          <span className="text-ink-muted font-semibold">Resultaat</span>
+                          <span className="text-ink-muted font-semibold">Winst</span>
                           <span className={`font-semibold ${q.resultaatExcl >= 0 ? 'text-success' : 'text-danger'}`}>
                             {formatEuro(q.resultaatExcl)}
                           </span>
@@ -618,7 +707,7 @@ export const BtwTool: React.FC = () => {
                   Klik op een kwartaalrij om het volledige kwartaaloverzicht en de facturen te openen.
                 </p>
               </div>
-              <span className="text-xs font-semibold text-ink-subtle">Alleen lezen · rechtstreeks uit Billit</span>
+              <span className="text-xs font-semibold text-ink-subtle">Billit, eigen lijnen en sociale bijdragen</span>
             </div>
 
             <div className="overflow-x-auto">
@@ -629,7 +718,7 @@ export const BtwTool: React.FC = () => {
                     <th className="py-2.5 pr-4">Facturen</th>
                     <th className="py-2.5 pr-4 text-right">Omzet excl.</th>
                     <th className="py-2.5 pr-4 text-right">Kosten excl.</th>
-                    <th className="py-2.5 pr-4 text-right">Resultaat</th>
+                    <th className="py-2.5 pr-4 text-right">Winst</th>
                     <th className="py-2.5 pr-4 text-right">BTW Inkomsten</th>
                     <th className="py-2.5 pr-4 text-right">BTW Kosten</th>
                     <th className="py-2.5 text-right">Netto BTW</th>
@@ -771,7 +860,7 @@ export const BtwTool: React.FC = () => {
         <Card className="p-6 border border-line flex flex-col justify-between bg-white">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-ink-subtle">
-              Resultaat Q{selectedQuarter} (omzet − kosten excl.)
+              Winst Q{selectedQuarter} (omzet − kosten excl.)
             </span>
             <span className={`text-xs font-semibold px-2 py-0.5 rounded-md ${profitExcl >= 0 ? 'bg-success-soft text-success' : 'bg-danger-soft text-danger'}`}>
               Marge {profitMarginPct}%
@@ -781,7 +870,7 @@ export const BtwTool: React.FC = () => {
             {formatEuro(profitExcl)}
           </div>
           <div className="text-xs font-semibold text-ink-muted mt-3 pt-3 border-t border-line">
-            Kosten excl. btw: <strong className="text-ink">{formatEuro(totalCostExcl)}</strong> · {period.incomes.length} verkoop / {period.costs.length} aankoop
+            Kosten excl. btw: <strong className="text-ink">{formatEuro(totalCostExcl)}</strong> · {period.incomes.length} inkomsten / {period.costs.length} kosten
           </div>
         </Card>
 
@@ -979,21 +1068,39 @@ export const BtwTool: React.FC = () => {
         </Card>
 
         <Card className="p-4 border border-line">
-          <div className="text-xs font-semibold text-ink-subtle">Kosten incl. btw</div>
-          <div className="text-2xl font-semibold text-ink mt-1">{formatEuro(totalCostIncl)}</div>
-          <div className="text-xs text-ink-subtle mt-0.5">{formatEuro(totalCostExcl)} excl. btw</div>
+          <div className="text-xs font-semibold text-ink-subtle">Kosten + btw te betalen</div>
+          <div className="text-2xl font-semibold text-ink mt-1">{formatEuro(totalCostIncl + vatDue)}</div>
+          <div className="text-xs text-ink-subtle mt-0.5">{formatEuro(totalCostIncl)} kosten + {formatEuro(vatDue)} btw</div>
         </Card>
 
-        <Card className="p-4 border border-line">
-          <div className="text-xs font-semibold text-ink-subtle">Over na BTW & kosten</div>
+        <Card className="p-4 border border-line col-span-2 lg:col-span-1">
+          <div className="text-xs font-semibold text-ink-subtle">Over na btw & kosten</div>
           <div className={`text-2xl font-semibold mt-1 ${cashLeftNow < 0 ? 'text-danger' : 'text-ink'}`}>
             {formatEuro(cashLeftNow)}
           </div>
-          <div className={`text-xs font-semibold mt-0.5 ${cashLeftAfterZeroSpend < 0 ? 'text-danger' : 'text-ink-subtle'}`}>
-            {formatEuro(cashLeftAfterZeroSpend)} na 0-btw uitgave
+          <div className="text-xs text-ink-subtle mt-0.5">
+            {usesBank ? (
+              <>
+                Banksaldo {formatEuro(bankBalance)} − {formatEuro(openCostIncl)} open kosten − {formatEuro(vatDue)} btw
+                {unpaidIncomeIncl > 0 && <span className="block">Nog te ontvangen: {formatEuro(unpaidIncomeIncl)}</span>}
+              </>
+            ) : bankBalance === null ? (
+              'Banksaldo niet beschikbaar: inkomsten min kosten en btw'
+            ) : (
+              'Afgesloten kwartaal: inkomsten min kosten en btw'
+            )}
           </div>
         </Card>
       </div>
+
+      <SocialContributionCard
+        key={periodId}
+        quarterLabel={`Q${selectedQuarter} ${selectedYear}`}
+        standard={socialStandard}
+        override={period.socialAmount}
+        onStandard={saveSocialStandard}
+        onOverride={(amount) => updatePeriod(() => ({ socialAmount: amount }))}
+      />
 
       {/* INKOMSTEN (VERKOOPFACTUREN — READ-ONLY BILLIT) */}
       <Card className="p-6 space-y-4 border border-line">
@@ -1001,15 +1108,15 @@ export const BtwTool: React.FC = () => {
           <div>
             <h2 className="text-base font-semibold text-ink flex items-center gap-2">
               <Wallet size={18} className="text-ink" />
-              Inkomsten uit Billit (verkoopfacturen)
+              Inkomsten
             </h2>
             <p className="text-xs text-ink-muted">
-              {period.incomes.length} facturen · Totaal incl. btw:{' '}
+              {period.incomes.length} lijnen · Totaal incl. btw:{' '}
               <strong className="text-ink">{formatEuro(totalIncomeIncl)}</strong> · BTW:{' '}
               <strong className="text-ink">{formatEuro(totalIncomeVat)}</strong>
             </p>
           </div>
-          <span className="text-xs font-semibold text-ink-subtle">Alleen lezen · rechtstreeks uit Billit</span>
+          <ManualLineForm kind="income" onAdd={(line) => addLine('incomes', line)} />
         </div>
 
         {period.incomes.length === 0 ? (
@@ -1035,23 +1142,15 @@ export const BtwTool: React.FC = () => {
               <tbody className="divide-y divide-line">
                 {period.incomes.map((inc) => (
                   <tr key={inc.id} className="hover:bg-hover">
-                    <td className="py-2.5 pr-4 text-ink-muted font-medium whitespace-nowrap">{inc.billitDate || '-'}</td>
+                    <td className="py-2.5 pr-4 text-ink-muted font-medium whitespace-nowrap">{inc.billitDate || (isManual(inc) ? 'Handmatig' : '-')}</td>
                     <td className="py-2.5 pr-4 font-semibold text-ink">{inc.description}</td>
                     <td className="py-2.5 pr-4 whitespace-nowrap">{renderVatBadge(inc.vatRate)}</td>
                     <td className="py-2.5 pr-4 whitespace-nowrap">
-                      {inc.billitPaid ? (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-success-soft text-success text-xs font-semibold">
-                          <CheckCircle2 size={11} /> Betaald
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-warning-soft text-warning text-xs font-semibold">
-                          <Clock size={11} /> Openstaand
-                        </span>
-                      )}
+                      {renderPaid(inc, 'incomes')}
                     </td>
                     <td className="py-2.5 pr-4 text-right font-semibold text-ink-muted whitespace-nowrap">{formatEuro(inc.exclVat)}</td>
                     <td className="py-2.5 pr-4 text-right font-semibold text-ink whitespace-nowrap">{formatEuro(inc.vatAmount)}</td>
-                    <td className="py-2.5 text-right font-semibold text-ink whitespace-nowrap">{formatEuro(inc.inclVat)}</td>
+                    <td className="py-2.5 text-right font-semibold text-ink whitespace-nowrap">{formatEuro(inc.inclVat)}{renderRemove(inc, 'incomes')}</td>
                   </tr>
                 ))}
               </tbody>
@@ -1066,18 +1165,18 @@ export const BtwTool: React.FC = () => {
           <div>
             <h2 className="text-base font-semibold text-ink flex items-center gap-2">
               <Receipt size={18} className="text-success" />
-              Kosten uit Billit (aankoopfacturen & aftrekbare BTW)
+              Kosten en aftrekbare btw
             </h2>
             <p className="text-xs text-ink-muted">
-              {period.costs.length} facturen · Totaal incl. btw:{' '}
+              {period.costs.length + (socialAmount > 0 ? 1 : 0)} lijnen · Totaal incl. btw:{' '}
               <strong className="text-ink">{formatEuro(totalCostIncl)}</strong> · Aftrekbare btw:{' '}
               <strong className="text-success">{formatEuro(totalCostDeductibleVat)}</strong>
             </p>
           </div>
-          <span className="text-xs font-semibold text-ink-subtle">Alleen lezen · rechtstreeks uit Billit</span>
+          <ManualLineForm kind="cost" onAdd={(line) => addLine('costs', line)} />
         </div>
 
-        {period.costs.length === 0 ? (
+        {period.costs.length === 0 && socialAmount === 0 ? (
           <p className="text-xs text-ink-subtle text-center py-6">
             {billitLoading
               ? `Billit aankoopfacturen voor Q${selectedQuarter} ${selectedYear} worden geladen...`
@@ -1092,6 +1191,7 @@ export const BtwTool: React.FC = () => {
                   <th className="py-2.5 pr-4">Leverancier & Factuur</th>
                   <th className="py-2.5 pr-4">BTW %</th>
                   <th className="py-2.5 pr-4">Aftrekbaar</th>
+                  <th className="py-2.5 pr-4">Status</th>
                   <th className="py-2.5 pr-4 text-right">Excl. btw</th>
                   <th className="py-2.5 pr-4 text-right">BTW (aftrekbaar)</th>
                   <th className="py-2.5 text-right">Totaal incl.</th>
@@ -1103,13 +1203,13 @@ export const BtwTool: React.FC = () => {
                   const deductibleVat = round2((Number(cost.vatAmount) || 0) * (pct / 100));
                   return (
                     <tr key={cost.id} className="hover:bg-hover">
-                      <td className="py-2.5 pr-4 text-ink-muted font-medium whitespace-nowrap">{cost.billitDate || '-'}</td>
+                      <td className="py-2.5 pr-4 text-ink-muted font-medium whitespace-nowrap">{cost.billitDate || (isManual(cost) ? 'Handmatig' : '-')}</td>
                       <td className="py-2.5 pr-4 font-semibold text-ink">{cost.description}</td>
                       <td className="py-2.5 pr-4 whitespace-nowrap">{renderVatBadge(cost.vatRate)}</td>
                       <td className="py-2.5 pr-4 whitespace-nowrap">
                         <select
                           value={pct}
-                          onChange={(e) => handleDeductibleChange(cost.id, Number(e.target.value))}
+                          onChange={(e) => updateLine('costs', cost.id, { deductiblePct: Number(e.target.value) })}
                           className="rounded-control px-2 py-1 text-xs text-ink-muted cursor-pointer border border-line-strong bg-panel outline-none focus:border-ink focus:ring-2 focus:ring-ink/15"
                         >
                           <option value={100}>100%</option>
@@ -1117,6 +1217,7 @@ export const BtwTool: React.FC = () => {
                           <option value={0}>0%</option>
                         </select>
                       </td>
+                      <td className="py-2.5 pr-4 whitespace-nowrap">{renderPaid(cost, 'costs')}</td>
                       <td className="py-2.5 pr-4 text-right font-semibold text-ink-muted whitespace-nowrap">{formatEuro(cost.exclVat)}</td>
                       <td className="py-2.5 pr-4 text-right font-semibold text-success whitespace-nowrap">
                         {formatEuro(deductibleVat)}
@@ -1126,10 +1227,24 @@ export const BtwTool: React.FC = () => {
                           </span>
                         )}
                       </td>
-                      <td className="py-2.5 text-right font-semibold text-ink whitespace-nowrap">{formatEuro(cost.inclVat)}</td>
+                      <td className="py-2.5 text-right font-semibold text-ink whitespace-nowrap">{formatEuro(cost.inclVat)}{renderRemove(cost, 'costs')}</td>
                     </tr>
                   );
                 })}
+                {socialAmount > 0 && (
+                  <tr className="hover:bg-hover">
+                    <td className="py-2.5 pr-4 text-ink-muted font-medium whitespace-nowrap">Automatisch</td>
+                    <td className="py-2.5 pr-4 font-semibold text-ink">Sociale bijdragen</td>
+                    <td className="py-2.5 pr-4 whitespace-nowrap">{renderVatBadge(0)}</td>
+                    <td className="py-2.5 pr-4 text-ink-subtle">-</td>
+                    <td className="py-2.5 pr-4 whitespace-nowrap">
+                      {paidBadge(Boolean(period.socialPaid), () => updatePeriod((p) => ({ socialPaid: !p.socialPaid })))}
+                    </td>
+                    <td className="py-2.5 pr-4 text-right font-semibold text-ink-muted whitespace-nowrap">{formatEuro(socialAmount)}</td>
+                    <td className="py-2.5 pr-4 text-right font-semibold text-ink-subtle whitespace-nowrap">{formatEuro(0)}</td>
+                    <td className="py-2.5 text-right font-semibold text-ink whitespace-nowrap">{formatEuro(socialAmount)}</td>
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>

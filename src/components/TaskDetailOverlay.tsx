@@ -6,6 +6,7 @@ import { Badge, Button } from './UI';
 import { Task, TaskStatus } from '../types';
 import { useDatabase } from '../contexts/DatabaseContext';
 import { cn, formatDate } from '../lib/utils';
+import { ANY_CLIENT, clientAssignee, saveTaskClient, teamAssigneeId } from '../lib/taskAssignee';
 
 interface TaskDetailOverlayProps {
   task: Task;
@@ -49,7 +50,7 @@ export const TaskDetailOverlay = ({
   const isReadOnly = viewMode === 'client' && task.assignee && ['Agency Beheerder', 'Creative Director', 'Software Ontwikkelaar', 'Projectmanager'].includes(task.assignee.role);
 
   const getLinkedEntity = (task: Task) => {
-    const project = projects.find(p => p.id === task.project);
+    const project = projects.find(p => p.id === task.project || p.name === task.project);
     if (project) return { type: 'Project', name: project.name, id: project.id, client: project.client };
     
     const client = clients.find(c => c.id === task.project || c.name === task.project);
@@ -59,7 +60,7 @@ export const TaskDetailOverlay = ({
   };
 
   const entity = getLinkedEntity(task);
-  const projectObj = projects.find(p => p.id === task.project);
+  const projectObj = projects.find(p => p.id === task.project || p.name === task.project);
   const clientObj = projectObj ? clients.find(c => c.name === projectObj.client) : clients.find(c => c.id === task.project || c.name === task.project);
 
   return (
@@ -93,7 +94,8 @@ export const TaskDetailOverlay = ({
                     onChange={(e) => setEditedTask({...editedTask, name: e.target.value})}
                     className="text-2xl text-ink leading-none rounded-control min-h-11 px-3 py-1.5 sm:min-h-9 w-full border border-line-strong bg-panel outline-none focus:border-ink focus:ring-2 focus:ring-ink/15"
                   />
-                  <div className="flex flex-wrap items-center gap-3">
+                  {/* Uitvoerder en deadline bepaalt het team */}
+                  {viewMode === 'agency' && <div className="flex flex-wrap items-center gap-3">
                     {(() => {
                       const projectContacts = clientObj ? clientContacts.filter(c => c.client_id === clientObj.id) : [];
                       
@@ -107,9 +109,8 @@ export const TaskDetailOverlay = ({
                               setEditedTask({...editedTask, assignee: member});
                             } else {
                               const contact = clientContacts.find(c => c.id === val);
-                              if (contact) {
-                                // Maps a contact to a generic 'assignee' object format compatible with the UI
-                                setEditedTask({...editedTask, assignee: { id: contact.id, name: contact.name, role: contact.role || 'Klant Contact', avatar: '' }});
+                              if (contact || val === ANY_CLIENT) {
+                                setEditedTask({...editedTask, assignee: clientAssignee(val, contact?.name)});
                               } else {
                                 setEditedTask({...editedTask, assignee: undefined});
                               }
@@ -125,8 +126,9 @@ export const TaskDetailOverlay = ({
                               <optgroup label="Team Studio Graaf">
                                 {teamMembers.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
                               </optgroup>
-                              {projectContacts.length > 0 && (
-                                <optgroup label={"Contacten: " + clientObj.name}>
+                              {clientObj && (
+                                <optgroup label={"Klant: " + clientObj.name}>
+                                  <option value={ANY_CLIENT}>Klant (algemeen)</option>
                                   {projectContacts.map(contact => (
                                     <option key={contact.id} value={contact.id}>{contact.name}</option>
                                   ))}
@@ -138,13 +140,13 @@ export const TaskDetailOverlay = ({
                       );
                     })()}
                     <input 
-                      type="text"
-                      value={editedTask.dueDate}
+                      type="date"
+                      aria-label="Deadline"
+                      value={(editedTask.dueDate || '').slice(0, 10)}
                       onChange={(e) => setEditedTask({...editedTask, dueDate: e.target.value})}
                       className="px-3 py-1.5 text-ink rounded-control text-sm border border-line-strong bg-panel outline-none focus:border-ink focus:ring-2 focus:ring-ink/15"
-                      placeholder="Deadline (bijv. 30 Apr)"
                     />
-                  </div>
+                  </div>}
                 </div>
               ) : (
                 <>
@@ -287,10 +289,13 @@ export const TaskDetailOverlay = ({
                     const { error } = await supabase.from('tasks').update({
                       name: editedTask.name,
                       description: editedTask.description,
-                      due_date: editedTask.dueDate || null,
-                      assignee_id: editedTask.assignee?.id || null,
+                      ...(viewMode === 'agency' && {
+                        due_date: editedTask.dueDate || null,
+                        assignee_id: teamAssigneeId(editedTask.assignee?.id, teamMembers),
+                      }),
                     }).eq('id', task.id);
                     if (error) throw error;
+                    if (viewMode === 'agency') await saveTaskClient(task.id, editedTask.assignee?.id, teamMembers);
                     await refreshData();
                     setIsEditing(false);
                     onClose();

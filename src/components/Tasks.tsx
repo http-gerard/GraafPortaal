@@ -74,7 +74,7 @@ export const Tasks = ({
   const statusOptions: TaskStatus[] = ['Te Doen', 'In Uitvoering', 'Klaar'];
 
   const getLinkedEntity = (task: Task) => {
-    const project = projects.find(p => p.id === task.project);
+    const project = projects.find(p => p.id === task.project || p.name === task.project);
     if (project) return { type: 'Project', name: project.name, id: project.id, client: project.client };
     
     // If not a project, check if it's a client directly (using task.project as name or ID)

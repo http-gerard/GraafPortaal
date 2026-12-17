@@ -1,5 +1,7 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
+import { fetchPortalState } from '../lib/portalApi';
+import { clientAssignee } from '../lib/taskAssignee';
 import { Client, Project, Task, TeamMember, Ticket, Meeting, Invoice, AppNotification, ClientContact } from '../types';
 
 interface DatabaseContextType {
@@ -41,7 +43,8 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         { data: ticketsData },
         { data: meetingsData },
         { data: invoicesData },
-        { data: contactsData, error: contactsError }
+        { data: contactsData, error: contactsError },
+        taskClients
       ] = await Promise.all([
         supabase.from('clients').select('*'),
         supabase.from('projects').select('*'),
@@ -50,7 +53,8 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         supabase.from('tickets').select('*'),
         supabase.from('meetings').select('*'),
         supabase.from('invoices').select('*'),
-        supabase.from('client_contacts').select('*')
+        supabase.from('client_contacts').select('*'),
+        fetchPortalState().then(s => s.taskClients || {}).catch((): Record<string, string> => ({}))
       ]);
 
       const mappedTeam = (teamData || []).map(t => ({
@@ -107,7 +111,9 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         priority: t.priority,
         status: t.status,
         dueDate: t.due_date,
-        assignee: mappedTeam.find(member => member.id === t.assignee_id),
+        assignee: taskClients[t.id]
+          ? clientAssignee(taskClients[t.id], (contactsData || []).find((c: any) => c.id === taskClients[t.id])?.name)
+          : mappedTeam.find(member => member.id === t.assignee_id),
         type: t.type
       }));
       setTasks(mappedTasks);

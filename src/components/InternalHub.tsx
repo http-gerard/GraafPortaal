@@ -74,7 +74,7 @@ export const InternalHub: React.FC<InternalHubProps> = ({
             }`}
           >
             <CalendarDays size={16} />
-            <span>Verlofkalender</span>
+            <span>Verlof & ziekte</span>
           </button>
 
           <button

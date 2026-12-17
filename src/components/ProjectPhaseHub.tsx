@@ -32,6 +32,8 @@ import {
 import { Project, Task, TaskStatus } from '../types';
 import { useDatabase } from '../contexts/DatabaseContext';
 import { supabase } from '../lib/supabase';
+import { ANY_CLIENT, saveTaskClient, teamAssigneeId } from '../lib/taskAssignee';
+import { notifyProjectCompleted } from '../lib/portalApi';
 
 const TASK_STATUS_LABEL: Record<TaskStatus, string> = {
   'Te Doen': 'Nog starten',
@@ -99,7 +101,8 @@ export const ProjectPhaseHub: React.FC<ProjectPhaseHubProps> = ({
   onSelectTask,
   onActivityLog,
 }) => {
-  const { teamMembers, refreshData } = useDatabase();
+  const { clients, clientContacts, teamMembers, refreshData } = useDatabase();
+  const projectClient = clients.find((c) => c.name === project.client);
   const [subTab, setSubTab] = React.useState<'phases' | 'changes' | 'billit'>('phases');
   const [phases, setPhases] = React.useState<ProjectPhaseItem[]>(DEFAULT_PHASES);
   const [selectedPhaseName, setSelectedPhaseName] = React.useState<string>(currentPhase || DEFAULT_PHASES[0].name);
@@ -201,7 +204,7 @@ export const ProjectPhaseHub: React.FC<ProjectPhaseHubProps> = ({
             status: 'Te Doen',
             due_date: newTaskDueDate || null,
             project_id: project.id,
-            assignee_id: newTaskAssigneeId || null,
+            assignee_id: teamAssigneeId(newTaskAssigneeId, teamMembers),
           },
         ])
         .select()
@@ -209,6 +212,7 @@ export const ProjectPhaseHub: React.FC<ProjectPhaseHubProps> = ({
 
       if (error) throw error;
       if (data?.id) {
+        if (newTaskAssigneeId) await saveTaskClient(data.id, newTaskAssigneeId, teamMembers);
         await handleAssignTaskPhase(data.id, phaseName);
       }
       onActivityLog?.(`${currentUserName} voegde taak "${newTaskName.trim()}" toe in fase "${phaseName}"`, 'start');
@@ -254,14 +258,18 @@ export const ProjectPhaseHub: React.FC<ProjectPhaseHubProps> = ({
     } else {
       // Final phase completed -> mark entire project as 'Klaar' (100%)
       try {
-        await supabase
+        const { error } = await supabase
           .from('projects')
           .update({ phase: currentItem.name, progress: 100, status: 'Klaar' })
           .eq('id', project.id);
+        if (error) throw error;
+        notifyProjectCompleted(project.id);
         onActivityLog?.(`${currentUserName} rondde "${currentItem.name}" en het project af`, 'start');
         await refreshData();
       } catch (e) {
         console.error('Fout bij afronden project:', e);
+        alert('De fase is afgerond, maar het project kon niet op Klaar gezet worden. Zet de projectstatus zelf op Klaar.');
+        return;
       }
       flash(`"${currentItem.name}" afgerond — project staat nu op Klaar!`);
     }
@@ -704,6 +712,10 @@ export const ProjectPhaseHub: React.FC<ProjectPhaseHubProps> = ({
                         className="rounded-control px-3 min-h-11 py-1.5 sm:min-h-9 text-sm text-ink-muted border border-line-strong bg-panel outline-none focus:border-ink focus:ring-2 focus:ring-ink/15"
                       >
                         <option value="">Uitvoerende...</option>
+                        <option value={ANY_CLIENT}>Klant (algemeen)</option>
+                        {clientContacts.filter((c) => c.client_id === projectClient?.id).map((c) => (
+                          <option key={c.id} value={c.id}>{c.name} (klant)</option>
+                        ))}
                         {teamMembers.map((m) => (
                           <option key={m.id} value={m.id}>{m.name}</option>
                         ))}

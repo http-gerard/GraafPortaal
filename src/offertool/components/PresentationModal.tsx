@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { QuoteData } from '../types';
 import { buildDefaultSlidesFromQuote, StudioGraafSlide } from '../data/studioGraafSkill';
 import { StudioGraafSlideCanvas } from './StudioGraafSlideCanvas';
+import { CustomPresentation } from './CustomPresentation';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 
 interface PresentationModalProps {
@@ -20,6 +21,8 @@ export const PresentationModal: React.FC<PresentationModalProps> = ({ isOpen, on
           minMonths: quote.minMonths ?? 3,
           externalPartner: Boolean(quote.externalPartner),
         });
+  const [customPages, setCustomPages] = useState(0);
+  const slideCount = quote.customPresentation ? customPages : slides.length;
 
   useEffect(() => {
     if (!isOpen) return;
@@ -30,26 +33,28 @@ export const PresentationModal: React.FC<PresentationModalProps> = ({ isOpen, on
     if (!isOpen) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
-      if (e.key === 'ArrowRight' || e.key === ' ') setSlideIdx((i) => Math.min(slides.length - 1, i + 1));
+      if (e.key === 'ArrowRight' || e.key === ' ') setSlideIdx((i) => Math.min(slideCount - 1, i + 1));
       if (e.key === 'ArrowLeft') setSlideIdx((i) => Math.max(0, i - 1));
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [isOpen, onClose, slides.length]);
+  }, [isOpen, onClose, slideCount]);
 
   if (!isOpen) return null;
 
-  const safeIdx = Math.min(slideIdx, Math.max(0, slides.length - 1));
+  const safeIdx = Math.min(slideIdx, Math.max(0, slideCount - 1));
   const activeSlide = slides[safeIdx];
 
   return (
     <div className="fixed inset-0 z-[200] bg-black flex flex-col items-center justify-center p-4 sm:p-6">
       <div className="w-full max-w-[1440px]">
-        {activeSlide && (
+        {quote.customPresentation ? (
+          <CustomPresentation quoteId={quote.id} file={quote.customPresentation} page={safeIdx} onPageCount={setCustomPages} />
+        ) : activeSlide && (
           <StudioGraafSlideCanvas
             slide={activeSlide}
             slideIndex={safeIdx}
-            totalSlides={slides.length}
+            totalSlides={slideCount}
             quote={quote}
           />
         )}
@@ -66,12 +71,12 @@ export const PresentationModal: React.FC<PresentationModalProps> = ({ isOpen, on
         </button>
 
         <span className="text-sm font-semibold">
-          {String(safeIdx + 1).padStart(2, '0')} / {String(slides.length).padStart(2, '0')}
+          {String(safeIdx + 1).padStart(2, '0')} / {String(slideCount).padStart(2, '0')}
         </span>
 
         <button
-          onClick={() => setSlideIdx((i) => Math.min(slides.length - 1, i + 1))}
-          disabled={safeIdx >= slides.length - 1}
+          onClick={() => setSlideIdx((i) => Math.min(slideCount - 1, i + 1))}
+          disabled={safeIdx >= slideCount - 1}
           className="p-2.5 rounded-full bg-white/10 hover:bg-white/20 disabled:opacity-30 cursor-pointer transition-colors"
           title="Volgende dia (→)"
         >

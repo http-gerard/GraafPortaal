@@ -9,7 +9,8 @@ import { TaskDetailOverlay } from './TaskDetailOverlay';
 import { ProjectPhaseHub } from './ProjectPhaseHub';
 import { ProjectOneDriveDeliverables } from './ProjectOneDriveDeliverables';
 import { TaskStatus, Task } from '../types';
-import { MonthlyProject, fetchPortalState, formatEuro } from '../lib/portalApi';
+import { retainerEnd } from '../lib/retainers';
+import { MonthlyProject, fetchPortalState, formatEuro, notifyProjectCompleted } from '../lib/portalApi';
 import { MONTHLY_PRESETS } from '../lib/monthlyPresets';
 
 const formatLastUpdated = (dateStr: string) => {
@@ -160,6 +161,7 @@ export const ProjectDetails = ({
         .update({ status: newStatus })
         .eq('id', project.id);
       if (error) throw error;
+      if (newStatus === 'Klaar') notifyProjectCompleted(project.id);
       await logProjectActivity(`${currentUserName} wijzigde projectstatus naar "${newStatus}"`, 'status');
       await refreshData();
     } catch (err: any) {
@@ -676,7 +678,7 @@ export const ProjectDetails = ({
                             : 'bg-success-soft text-success'
                         )}
                       >
-                        {mp.title} · {formatEuro(mp.monthlyAmount)}/mnd ({mp.status})
+                        {mp.title} · {formatEuro(mp.monthlyAmount)}/mnd ({mp.status}{retainerEnd(mp) && `, tot ${formatDate(retainerEnd(mp))}`})
                       </span>
                     ))}
                   </div>

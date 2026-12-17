@@ -163,6 +163,15 @@ export interface QuoteData {
   externalPartner?: boolean;
   intakeNotes?: string;
   presentationSlides?: any[];
+  /** Zelf gemaakte presentatie (bv. in Claude); vervangt die van het portaal. */
+  customPresentation?: CustomPresentationFile;
+}
+
+export interface CustomPresentationFile {
+  path: string;
+  type: 'pdf' | 'html';
+  fileName: string;
+  uploadedAt: string;
 }
 
 export interface TeamleaderCompany {

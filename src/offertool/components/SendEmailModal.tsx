@@ -1,7 +1,19 @@
 import React, { useState } from 'react';
 import { Mail, Send, X, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { QuoteData } from '../types';
-import { wrapInHtmlTemplate } from '../../lib/emailTemplate';
+import { supabase } from '../../lib/supabase';
+import {
+  DEFAULT_QUOTE_BODY,
+  DEFAULT_QUOTE_SUBJECT,
+  DEFAULT_SIGNATURES,
+  fillTemplate,
+  getSignatures,
+  MailSignature,
+  renderMail,
+  renderSignature,
+} from '../../lib/emailTemplate';
+
+const LINK_PLACEHOLDER = '[Klantportaal Link]';
 
 interface SendEmailModalProps {
   isOpen: boolean;
@@ -12,41 +24,66 @@ interface SendEmailModalProps {
 
 export const SendEmailModal: React.FC<SendEmailModalProps> = ({ isOpen, onClose, quote, onShowToast }) => {
   const [to, setTo] = useState(quote.client?.email || '');
-  const [subject, setSubject] = useState(`Jouw Offerte van Studio Graaf is klaar: ${quote.quoteNumber}`);
+  const [subject, setSubject] = useState('');
   const [message, setMessage] = useState('');
   const [shareMode, setShareMode] = useState<'both' | 'presentation' | 'formal'>('both');
   const [isSending, setIsSending] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
+  const [signatures, setSignatures] = useState<MailSignature[]>(DEFAULT_SIGNATURES);
+  const [signatureIdx, setSignatureIdx] = useState(0);
 
-  // Auto-fill template on mount
+  const fill = (text: string) =>
+    fillTemplate(text, {
+      klantnaam: quote.client?.contactPerson || 'klant',
+      bedrijfsnaam: quote.client?.companyName || 'klant',
+      offerte_nummer: quote.quoteNumber || '',
+      portaal_link: LINK_PLACEHOLDER,
+    });
+
+  // Sjabloon en handtekening ophalen zodra het venster opengaat
   React.useEffect(() => {
-    if (isOpen) {
-      setTo(quote.client?.email || '');
-      const portalLink = window.location.origin + window.location.pathname + '?quoteId=' + quote.id + '&view=client';
-      
-      const templatesRaw = localStorage.getItem('graaf_email_templates');
-      const templates = templatesRaw ? JSON.parse(templatesRaw) : null;
-      const storedSubject = templates?.quote_invite?.subject || 'Jouw Offerte van Studio Graaf is klaar: {offerte_nummer}';
-      const storedBody = templates?.quote_invite?.body || 'Beste {klantnaam},\n\nHierbij sturen we je met veel plezier ons voorstel.\n\nJe kunt de offerte interactief bekijken, downloaden of direct digitaal ondertekenen via jouw persoonlijke beveiligde portaal:\n{portaal_link}\n\nMet vriendelijke groet,\nTeam Studio Graaf';
+    if (!isOpen) return;
+    let cancelled = false;
+    setTo(quote.client?.email || '');
+    setSubject(fill(DEFAULT_QUOTE_SUBJECT));
+    setMessage(fill(DEFAULT_QUOTE_BODY));
+    setSuccess(false);
+    setError('');
 
-      const filledSubject = storedSubject
-        .replace('{klantnaam}', quote.client?.contactPerson || 'klant')
-        .replace('{bedrijfsnaam}', quote.client?.companyName || 'klant')
-        .replace('{offerte_nummer}', quote.quoteNumber || 'Onbekend');
+    fetch('/api/settings')
+      .then((r) => r.json())
+      .then(({ settings }) => {
+        if (cancelled) return;
+        const list = getSignatures(settings);
+        setSignatures(list);
+        const own = list.findIndex((s) => s.email === quote.salesRepresentative?.email);
+        setSignatureIdx(Math.max(0, own));
+        const template = settings?.graaf_email_templates?.quote_invite;
+        // Het oude standaardonderwerp is vervangen; alleen een zelf gekozen onderwerp telt
+        if (template?.subject && !template.subject.startsWith('Jouw Offerte van Studio Graaf is klaar')) setSubject(fill(template.subject));
+        if (template?.body) setMessage(fill(template.body));
+      })
+      .catch(console.error);
 
-      const filledBody = storedBody
-        .replace('{klantnaam}', quote.client?.contactPerson || 'klant')
-        .replace('{bedrijfsnaam}', quote.client?.companyName || 'klant')
-        .replace('{portaal_link}', '[Klantportaal Link]')
-        .replace('{offerte_nummer}', quote.quoteNumber || 'Onbekend');
-
-      setSubject(filledSubject);
-      setMessage(filledBody);
-      setSuccess(false);
-      setError('');
+    // Geen adres op de offerte? Dan dat van de klant in het portaal
+    if (!quote.client?.email && quote.client?.companyName) {
+      supabase
+        .from('client_contacts')
+        .select('email, clients!inner(name)')
+        .ilike('clients.name', quote.client.companyName)
+        .not('email', 'is', null)
+        .order('created_at')
+        .limit(1)
+        .then(({ data }) => {
+          if (!cancelled && data?.[0]?.email) setTo((current) => current || data[0].email);
+        });
     }
-  }, [isOpen, quote]);
+    return () => {
+      cancelled = true;
+    };
+    // Enkel bij openen: een offerte die op de achtergrond ververst, mag je tekst niet wissen
+  }, [isOpen, quote.id]);
 
   const handleSend = async () => {
     setIsSending(true);
@@ -60,7 +97,12 @@ export const SendEmailModal: React.FC<SendEmailModalProps> = ({ isOpen, onClose,
         body: JSON.stringify({
           to,
           subject,
-          htmlBody: wrapInHtmlTemplate(message.replace('[Klantportaal Link]', portalLink), quote.quoteNumber)
+          replyTo: signatures[signatureIdx]?.email,
+          htmlBody: renderMail({
+            message: message.includes(LINK_PLACEHOLDER) ? message.replace(LINK_PLACEHOLDER, portalLink) : `${message}\n${portalLink}`,
+            signature: signatures[signatureIdx],
+            buttonLabel: shareMode === 'presentation' ? 'Bekijk de presentatie' : 'Bekijk de offerte',
+          })
         })
       });
 
@@ -126,6 +168,9 @@ export const SendEmailModal: React.FC<SendEmailModalProps> = ({ isOpen, onClose,
               
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-ink-subtle ml-1">Wat meesturen via de link?</label>
+                {quote.customPresentation && (
+                  <p className="text-xs text-ink-muted ml-1">Presentatie: je eigen bestand {quote.customPresentation.fileName}</p>
+                )}
                 <div className="grid grid-cols-3 gap-2">
                   {([
                     { id: 'both', label: 'Allebei' },
@@ -169,13 +214,32 @@ export const SendEmailModal: React.FC<SendEmailModalProps> = ({ isOpen, onClose,
               </div>
 
               <div className="space-y-1.5 flex-1">
-                <label className="text-xs font-semibold text-ink-subtle ml-1">Bericht (HTML)</label>
+                <label className="text-xs font-semibold text-ink-subtle ml-1">Bericht</label>
                 <textarea 
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}
                   rows={8}
                   className="w-full p-4 rounded-control text-sm text-ink resize-none border border-line-strong bg-panel outline-none focus:border-ink focus:ring-2 focus:ring-ink/15"
                 />
+                <p className="text-xs text-ink-subtle ml-1">{LINK_PLACEHOLDER} wordt in de mail een knop naar de offerte.</p>
+              </div>
+
+              <div className="space-y-1.5">
+                <label htmlFor="mail-signature" className="text-xs font-semibold text-ink-subtle ml-1">Handtekening</label>
+                <select
+                  id="mail-signature"
+                  value={signatureIdx}
+                  onChange={(e) => setSignatureIdx(Number(e.target.value))}
+                  className="w-full min-h-11 px-3 py-1.5 sm:min-h-9 rounded-control text-sm text-ink border border-line-strong bg-panel outline-none focus:border-ink focus:ring-2 focus:ring-ink/15"
+                >
+                  {signatures.map((s, i) => <option key={s.email || i} value={i}>{s.name}</option>)}
+                </select>
+                {signatures[signatureIdx] && (
+                  <div
+                    className="px-4 pb-4 rounded-card border border-line bg-white overflow-x-auto"
+                    dangerouslySetInnerHTML={{ __html: renderSignature(signatures[signatureIdx]) }}
+                  />
+                )}
               </div>
             </>
           )}
