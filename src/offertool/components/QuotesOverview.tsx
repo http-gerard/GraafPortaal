@@ -31,7 +31,6 @@ interface QuotesOverviewProps {
   onDuplicateQuote: (id: string) => void;
   onDeleteQuote: (id: string) => void;
   onLaunchProject?: (quote: QuoteData) => void;
-  launchingQuoteId?: string | null;
 }
 
 export const QuotesOverview: React.FC<QuotesOverviewProps> = ({
@@ -44,7 +43,6 @@ export const QuotesOverview: React.FC<QuotesOverviewProps> = ({
   onDeleteQuote,
   onShowToast,
   onLaunchProject,
-  launchingQuoteId,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
@@ -313,13 +311,12 @@ export const QuotesOverview: React.FC<QuotesOverviewProps> = ({
                         ) : (
                           <button
                             onClick={() => onLaunchProject(q)}
-                            disabled={launchingQuoteId === q.id}
                             className="flex items-center gap-1.5 px-3.5 min-h-11 py-1.5 sm:min-h-9 bg-success hover:bg-success/85 text-white text-sm font-medium rounded-control transition-colors cursor-pointer disabled:opacity-50"
-                            title="Maak in 1 klik klant, project (5 fases) en OneDrive-map aan"
+                            title="Vul de projectgegevens in en start het project"
                           >
                             <Rocket className="w-3.5 h-3.5" />
                             <span className="hidden lg:inline">
-                              {launchingQuoteId === q.id ? 'Opstarten...' : 'Start Project'}
+                              Start Project
                             </span>
                           </button>
                         )

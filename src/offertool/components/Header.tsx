@@ -13,7 +13,6 @@ import {
   PenTool,
   Activity,
   ArrowLeft,
-  MoreHorizontal,
   Rocket,
   CheckCircle2,
 } from 'lucide-react';
@@ -33,8 +32,10 @@ interface HeaderProps {
   isExportingPdf: boolean;
   isExportingPptx: boolean;
   onLaunchProject?: () => void;
-  isLaunchingProject?: boolean;
 }
+
+const SECONDARY =
+  'flex items-center gap-1.5 px-3.5 min-h-11 py-1.5 sm:min-h-9 rounded-control text-sm font-medium bg-selected hover:bg-line-strong text-ink transition-colors cursor-pointer';
 
 export const Header: React.FC<HeaderProps> = ({
   quote,
@@ -47,9 +48,7 @@ export const Header: React.FC<HeaderProps> = ({
   isExportingPdf,
   onShowToast,
   onLaunchProject,
-  isLaunchingProject,
 }) => {
-  const [moreOpen, setMoreOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const isSigned = !!quote.digitalSignature || quote.status === 'akkoord';
   const isLaunched = Boolean((quote as any).launchedProjectId);
@@ -154,7 +153,7 @@ export const Header: React.FC<HeaderProps> = ({
           </button>
         </div>
 
-        {/* Right: Primary Actions + Compact "Meer" Dropdown */}
+        {/* Right: acties */}
         <div className="flex flex-wrap items-center gap-2 relative">
           {isSigned && onLaunchProject && (
             isLaunched ? (
@@ -166,22 +165,18 @@ export const Header: React.FC<HeaderProps> = ({
               <button
                 type="button"
                 onClick={onLaunchProject}
-                disabled={isLaunchingProject}
                 className="flex items-center gap-1.5 px-3.5 min-h-11 py-1.5 sm:min-h-9 rounded-control text-sm font-medium bg-success hover:bg-success/85 text-white transition-colors cursor-pointer disabled:opacity-50"
-                title="Maak in 1 klik klant, project (5 fases) en OneDrive-map aan"
+                title="Vul de projectgegevens in en start het project"
               >
                 <Rocket className="w-3.5 h-3.5" />
-                <span>{isLaunchingProject ? 'Opstarten...' : 'Start Project'}</span>
+                <span>Start Project</span>
               </button>
             )
           )}
           <div className="relative">
             <button
               type="button"
-              onClick={() => {
-                setMoreOpen(false);
-                setShareOpen((v) => !v);
-              }}
+              onClick={() => setShareOpen((v) => !v)}
               className="flex items-center gap-1.5 px-3.5 min-h-11 py-1.5 sm:min-h-9 rounded-control text-sm font-medium bg-selected hover:bg-line-strong text-ink transition-colors cursor-pointer"
               title="Kies wat je met de klant wilt delen"
             >
@@ -193,7 +188,7 @@ export const Header: React.FC<HeaderProps> = ({
             {shareOpen && (
               <>
                 <div className="fixed inset-0 z-30" onClick={() => setShareOpen(false)} />
-                <div className="absolute right-0 mt-2 w-64 bg-white rounded-card shadow-overlay border border-line p-2 z-40 space-y-1">
+                <div className="absolute sm:left-0 max-sm:fixed max-sm:inset-x-4 mt-2 sm:w-64 bg-white rounded-card shadow-overlay border border-line p-2 z-40 space-y-1">
                   <div className="px-2.5 py-1 text-xs font-semibold text-ink-subtle">
                     Kies link voor klant
                   </div>
@@ -235,6 +230,20 @@ export const Header: React.FC<HeaderProps> = ({
             )}
           </div>
 
+          <button type="button" onClick={onOpenEmailModal} className={SECONDARY}>
+            <Mail className="w-3.5 h-3.5" />
+            <span>Mail naar klant</span>
+          </button>
+          <button type="button" onClick={onOpenPresentation} className={SECONDARY}>
+            <Play className="w-3.5 h-3.5" />
+            <span>Presenteren</span>
+          </button>
+          {onOpenSignatureModal && (
+            <button type="button" onClick={onOpenSignatureModal} className={SECONDARY}>
+              <PenTool className="w-3.5 h-3.5" />
+              <span>{isSigned ? 'Handtekening bekijken' : 'Digitaal ondertekenen'}</span>
+            </button>
+          )}
           <button
             onClick={onExportPdf}
             disabled={isExportingPdf}
@@ -243,61 +252,6 @@ export const Header: React.FC<HeaderProps> = ({
             <Download className="w-3.5 h-3.5" />
             <span>{isExportingPdf ? 'Genereren...' : 'Download PDF'}</span>
           </button>
-
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() => setMoreOpen((v) => !v)}
-              className="flex items-center gap-1 px-3.5 min-h-11 py-1.5 sm:min-h-9 rounded-control text-sm font-medium bg-hover hover:bg-line-strong text-ink-muted transition-colors cursor-pointer"
-              title="Meer acties"
-            >
-              <MoreHorizontal className="w-4 h-4" />
-              <ChevronDown className="w-3 h-3 opacity-60" />
-            </button>
-
-            {moreOpen && (
-              <>
-                <div className="fixed inset-0 z-30" onClick={() => setMoreOpen(false)} />
-                <div className="absolute right-0 mt-2 w-56 bg-white rounded-card shadow-overlay border border-line p-1.5 z-40 space-y-0.5">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMoreOpen(false);
-                      onOpenPresentation();
-                    }}
-                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-control text-xs font-medium text-ink-muted hover:bg-selected cursor-pointer text-left"
-                  >
-                    <Play className="w-3.5 h-3.5 text-ink" />
-                    <span>Fullscreen presenteren</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMoreOpen(false);
-                      onOpenEmailModal();
-                    }}
-                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-control text-xs font-medium text-ink-muted hover:bg-selected cursor-pointer text-left"
-                  >
-                    <Mail className="w-3.5 h-3.5 text-ink" />
-                    <span>E-mail naar klant sturen</span>
-                  </button>
-                  {onOpenSignatureModal && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setMoreOpen(false);
-                        onOpenSignatureModal();
-                      }}
-                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-control text-xs font-medium text-ink-muted hover:bg-selected cursor-pointer text-left"
-                    >
-                      <PenTool className="w-3.5 h-3.5 text-success" />
-                      <span>{isSigned ? 'Handtekening bekijken' : 'Digitaal ondertekenen'}</span>
-                    </button>
-                  )}
-                </div>
-              </>
-            )}
-          </div>
         </div>
       </div>
     </div>

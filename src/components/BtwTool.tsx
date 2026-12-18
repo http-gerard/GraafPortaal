@@ -6,7 +6,6 @@ import {
   AlertTriangle,
   Wallet,
   Receipt,
-  Sparkles,
   Clock,
   TrendingUp,
   CalendarClock,
@@ -80,11 +79,6 @@ export const BtwTool: React.FC = () => {
   const [toast, setToast] = React.useState<string | null>(null);
   const [billitSyncedLabel, setBillitSyncedLabel] = React.useState<string>('');
   const [storeReady, setStoreReady] = React.useState(false);
-
-  // What-if investment simulator
-  const [simExcl, setSimExcl] = React.useState<number>(0);
-  const [simVatRate, setSimVatRate] = React.useState<number>(21);
-  const [simDeductible, setSimDeductible] = React.useState<number>(100);
 
   const periodsMapRef = React.useRef<Record<string, BtwPeriod>>({});
   const activePeriodRef = React.useRef(periodId);
@@ -251,7 +245,6 @@ export const BtwTool: React.FC = () => {
     periodsMapRef.current = { ...periodsMapRef.current, [periodId]: base };
     activePeriodRef.current = periodId;
     setPeriod(base);
-    setSimExcl(0);
     syncBillitForQuarter(selectedYear, selectedQuarter, base, false);
   }, [storeReady, viewMode, periodId, selectedYear, selectedQuarter, syncBillitForQuarter, syncBillitForYear]);
 
@@ -334,14 +327,10 @@ export const BtwTool: React.FC = () => {
   const usesBank = bankBalance !== null && daysToDeadline >= 0;
   const cashBase = usesBank ? bankBalance - openCostIncl : totalIncomeIncl - totalCostIncl;
   const vatDue = Math.max(0, vatNetToPay);
+  // Na de deadline gaan we ervan uit dat de btw betaald is
+  const openVat = daysToDeadline >= 0 ? vatDue : 0;
   const cashLeftNow = round2(cashBase - vatDue);
   const cashLeftAfterZeroSpend = round2(cashBase - spendToZeroIncl);
-
-  // Simulator
-  const simVatAdded = round2(simExcl * (simVatRate / 100) * (simDeductible / 100));
-  const simInclCost = round2(simExcl * (1 + simVatRate / 100));
-  const simNewVatNet = round2(vatNetToPay - simVatAdded);
-  const simNewCashLeft = round2(cashBase - simInclCost - Math.max(0, simNewVatNet));
 
   const vatCoveredPct =
     totalIncomeVat > 0 ? Math.min(100, Math.round((totalCostDeductibleVat / totalIncomeVat) * 100)) : 0;
@@ -835,8 +824,8 @@ export const BtwTool: React.FC = () => {
       ) : (
         <>
 
-      {/* TOP ROW: OMZET + RESULTAAT + BTW DEADLINE */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      {/* TOP ROW: OMZET + KOSTEN + WINST + BTW DEADLINE */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <Card className="p-6 border border-line flex flex-col justify-between bg-white">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-ink">
@@ -859,6 +848,24 @@ export const BtwTool: React.FC = () => {
 
         <Card className="p-6 border border-line flex flex-col justify-between bg-white">
           <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-ink">
+              Totale kosten Q{selectedQuarter} {selectedYear} (excl. btw)
+            </span>
+            <Receipt size={16} className="text-ink" />
+          </div>
+          <div className="text-2xl font-semibold text-ink mt-2">{formatEuro(totalCostExcl)}</div>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-ink-muted mt-3 pt-3 border-t border-line">
+            <span>Incl. btw: <strong className="text-ink">{formatEuro(totalCostIncl)}</strong></span>
+            {openCostIncl > 0 ? (
+              <span className="text-warning font-semibold">Nog open: {formatEuro(openCostIncl)}</span>
+            ) : (
+              <span className="text-success font-semibold">Alles betaald</span>
+            )}
+          </div>
+        </Card>
+
+        <Card className="p-6 border border-line flex flex-col justify-between bg-white">
+          <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-ink-subtle">
               Winst Q{selectedQuarter} (omzet − kosten excl.)
             </span>
@@ -870,7 +877,7 @@ export const BtwTool: React.FC = () => {
             {formatEuro(profitExcl)}
           </div>
           <div className="text-xs font-semibold text-ink-muted mt-3 pt-3 border-t border-line">
-            Kosten excl. btw: <strong className="text-ink">{formatEuro(totalCostExcl)}</strong> · {period.incomes.length} inkomsten / {period.costs.length} kosten
+            {period.incomes.length} inkomsten / {period.costs.length} kosten
           </div>
         </Card>
 
@@ -896,152 +903,43 @@ export const BtwTool: React.FC = () => {
         </Card>
       </div>
 
-      {/* HERO CARD + SIMULATOR */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <div className="lg:col-span-7 rounded-card bg-ink text-white p-7 md:p-8 flex flex-col justify-between shadow-overlay border border-white/10 space-y-6">
-          <div>
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-accent">
-              <Calculator size={13} />
-              {vatNetToPay > 0 ? 'Nog uit te geven om BTW op € 0 te krijgen' : 'BTW-balans is positief!'}
-            </span>
-            <div className="text-2xl font-semibold tracking-tight mt-2 text-accent">
-              {vatNetToPay > 0 ? formatEuro(spendToZeroIncl) : formatEuro(Math.abs(vatNetToPay))}
-            </div>
-            <p className="text-xs text-white/75 mt-2 max-w-xl leading-relaxed">
-              {vatNetToPay > 0 ? (
-                <>
-                  Geef dit bedrag <strong>incl. btw</strong> ({formatEuro(spendToZeroExcl)} excl. btw) nog uit aan 100% aftrekbare kosten met 21% btw, en je btw van <strong>{formatEuro(vatNetToPay)}</strong> voor Q{selectedQuarter} {selectedYear} staat exact op € 0.
-                </>
+      {/* BTW OP NUL */}
+      <Card className="px-5 py-4 flex flex-col md:flex-row md:items-center justify-between gap-x-8 gap-y-4">
+        <div className="min-w-0">
+          <h3 className="text-sm font-semibold text-ink">
+            {vatNetToPay > 0 ? 'Nog uit te geven om je btw op € 0 te krijgen' : 'Je hoeft geen btw te betalen'}
+          </h3>
+          {vatNetToPay > 0 ? (
+            <p className="text-sm text-ink-muted mt-1">
+              <strong className="text-xl font-semibold text-ink tabular-nums">{formatEuro(spendToZeroExcl)}</strong> excl. btw
+              <span className="text-ink-subtle"> · {formatEuro(spendToZeroIncl)} incl. btw, aan kosten met 21% btw die volledig aftrekbaar zijn</span>
+            </p>
+          ) : (
+            <p className="text-sm text-ink-muted mt-1">
+              {vatNetToPay < 0 ? (
+                <><strong className="text-xl font-semibold text-success tabular-nums">{formatEuro(-vatNetToPay)}</strong> btw krijg je terug</>
               ) : (
-                <>
-                  Je hebt meer aftrekbare btw op kosten dan verschuldigde btw op inkomsten. Je trekt <strong>{formatEuro(Math.abs(vatNetToPay))}</strong> btw terug!
-                </>
+                'De btw op je kosten en je inkomsten is gelijk.'
               )}
             </p>
-          </div>
-
-          <div className="space-y-2">
-            <div className="flex items-center justify-between text-xs font-semibold">
-              <span className="text-white/70">BTW op inkomsten al gedekt door aftrekbare kosten</span>
-              <span className="text-accent">{vatCoveredPct}%</span>
-            </div>
-            <div className="w-full h-2.5 rounded-full bg-white/10 overflow-hidden">
-              <div
-                className="h-full rounded-full bg-accent transition-all duration-200"
-                style={{ width: `${vatCoveredPct}%` }}
-              />
-            </div>
-          </div>
-
+          )}
           {vatNetToPay > 0 && cashLeftAfterZeroSpend < 0 && (
-            <div className="p-3.5 rounded-card bg-warning-soft border border-warning/25 flex items-start gap-2.5 text-xs text-warning">
-              <AlertTriangle size={16} className="shrink-0 mt-0.5 text-warning" />
-              <div>
-                <strong className="text-white">Cashflow-let op:</strong> alles uitgeven om btw op € 0 te krijgen brengt je resterende cash op{' '}
-                <strong className="text-warning">{formatEuro(cashLeftAfterZeroSpend)}</strong>.
-              </div>
-            </div>
+            <p className="flex items-start gap-1.5 text-xs font-medium text-warning mt-2">
+              <AlertTriangle size={14} className="shrink-0 mt-px" />
+              <span>Let op: als je dit uitgeeft, kom je {formatEuro(-cashLeftAfterZeroSpend)} tekort.</span>
+            </p>
           )}
         </div>
-
-        {/* Investment Simulator */}
-        <Card className="lg:col-span-5 p-6 border border-line flex flex-col justify-between space-y-4">
-          <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Sparkles size={16} className="text-ink" />
-                <h3 className="text-sm font-semibold text-ink">Investering Simulator ("Wat als...")</h3>
-              </div>
-              {simExcl > 0 && (
-                <button
-                  onClick={() => setSimExcl(0)}
-                  className="text-xs font-medium text-ink-subtle hover:text-ink-muted cursor-pointer"
-                >
-                  Reset
-                </button>
-              )}
-            </div>
-
-            <p className="text-xs text-ink-muted">
-              Test snel het effect van een geplande aankoop op je btw én je overblijvende cash.
-            </p>
-
-            <div className="grid grid-cols-3 gap-2.5">
-              <div>
-                <label className="text-xs font-semibold text-ink-subtle">Bedrag excl. (€)</label>
-                <input
-                  type="number"
-                  min={0}
-                  step={50}
-                  value={simExcl || ''}
-                  onChange={(e) => setSimExcl(Math.max(0, Number(e.target.value) || 0))}
-                  placeholder="bv. 2000"
-                  className="mt-1 w-full rounded-control px-3 min-h-11 py-1.5 sm:min-h-9 text-sm border border-line-strong bg-panel outline-none focus:border-ink focus:ring-2 focus:ring-ink/15"
-                />
-              </div>
-              <div>
-                <label className="text-xs font-semibold text-ink-subtle">BTW tarief</label>
-                <select
-                  value={simVatRate}
-                  onChange={(e) => setSimVatRate(Number(e.target.value))}
-                  className="mt-1 w-full rounded-control px-3 min-h-11 py-1.5 sm:min-h-9 text-sm border border-line-strong bg-panel outline-none focus:border-ink focus:ring-2 focus:ring-ink/15"
-                >
-                  <option value={21}>21%</option>
-                  <option value={12}>12%</option>
-                  <option value={6}>6%</option>
-                  <option value={0}>0%</option>
-                </select>
-              </div>
-              <div>
-                <label className="text-xs font-semibold text-ink-subtle">Aftrekbaar</label>
-                <select
-                  value={simDeductible}
-                  onChange={(e) => setSimDeductible(Number(e.target.value))}
-                  className="mt-1 w-full rounded-control px-3 min-h-11 py-1.5 sm:min-h-9 text-sm border border-line-strong bg-panel outline-none focus:border-ink focus:ring-2 focus:ring-ink/15"
-                >
-                  <option value={100}>100%</option>
-                  <option value={50}>50% (wagen)</option>
-                  <option value={0}>0%</option>
-                </select>
-              </div>
-            </div>
-
-            {vatNetToPay > 0 && (
-              <div className="flex flex-wrap gap-1.5">
-                {[500, 1000, 2500, 5000].map((preset) => (
-                  <button
-                    key={preset}
-                    type="button"
-                    onClick={() => setSimExcl(preset)}
-                    className="px-2.5 py-1 rounded-control bg-hover hover:bg-selected hover:text-ink text-xs font-medium text-ink-muted cursor-pointer"
-                  >
-                    + €{preset.toLocaleString('nl-BE')} excl.
-                  </button>
-                ))}
-              </div>
-            )}
+        <div className="w-full md:w-64 shrink-0 space-y-1.5">
+          <div className="flex items-center justify-between gap-3 text-xs">
+            <span className="text-ink-muted">Btw gedekt door kosten</span>
+            <span className="font-semibold text-ink tabular-nums">{vatCoveredPct}%</span>
           </div>
-
-          <div className="p-4 rounded-card bg-canvas border border-line space-y-2 text-xs">
-            <div className="flex justify-between">
-              <span className="text-ink-muted font-semibold">Kost incl. btw:</span>
-              <span className="font-semibold text-ink">{formatEuro(simInclCost)} (btw: -{formatEuro(simVatAdded)})</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-ink-muted font-semibold">Nieuw BTW-saldo:</span>
-              <span className={`font-semibold ${simNewVatNet <= 0 ? 'text-success' : 'text-warning'}`}>
-                {simNewVatNet > 0 ? `${formatEuro(simNewVatNet)} te betalen` : `${formatEuro(Math.abs(simNewVatNet))} terug`}
-              </span>
-            </div>
-            <div className="flex justify-between pt-1.5 border-t border-line">
-              <span className="text-ink-muted font-semibold">Cash over na aankoop & btw:</span>
-              <span className={`font-semibold ${simNewCashLeft < 0 ? 'text-danger' : 'text-ink'}`}>
-                {formatEuro(simNewCashLeft)}
-              </span>
-            </div>
+          <div className="h-2 rounded-full bg-selected overflow-hidden">
+            <div className="h-full rounded-full bg-accent" style={{ width: `${vatCoveredPct}%` }} />
           </div>
-        </Card>
-      </div>
+        </div>
+      </Card>
 
       {/* 5 KPI STRIP */}
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3.5">
@@ -1068,9 +966,12 @@ export const BtwTool: React.FC = () => {
         </Card>
 
         <Card className="p-4 border border-line">
-          <div className="text-xs font-semibold text-ink-subtle">Kosten + btw te betalen</div>
-          <div className="text-2xl font-semibold text-ink mt-1">{formatEuro(totalCostIncl + vatDue)}</div>
-          <div className="text-xs text-ink-subtle mt-0.5">{formatEuro(totalCostIncl)} kosten + {formatEuro(vatDue)} btw</div>
+          <div className="text-xs font-semibold text-ink-subtle">Nog te betalen: open kosten + btw</div>
+          <div className="text-2xl font-semibold text-ink mt-1">{formatEuro(openCostIncl + openVat)}</div>
+          <div className="text-xs text-ink-subtle mt-0.5">
+            {formatEuro(openCostIncl)} open kosten + {formatEuro(openVat)} btw
+            {openVat < vatDue && <span className="block">Btw-deadline voorbij: btw telt niet meer mee</span>}
+          </div>
         </Card>
 
         <Card className="p-4 border border-line col-span-2 lg:col-span-1">

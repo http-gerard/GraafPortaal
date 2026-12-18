@@ -16,6 +16,7 @@ import { SendEmailModal } from './components/SendEmailModal';
 import { SignatureModal } from './components/SignatureModal';
 import { InvoiceModal } from './components/InvoiceModal';
 import { ClientQuotePortal } from './components/ClientQuotePortal';
+import { StartProjectPanel } from './components/StartProjectPanel';
 import { SkillPresentationStudio } from './components/SkillPresentationStudio';
 import { generatePdfDocument } from './services/pdfService';
 import { generatePowerPointPresentation } from './services/pptxService';
@@ -100,7 +101,7 @@ export default function App({ openQuoteId, onQuoteOpened }: AppProps) {
 
   const [isExportingPdf, setIsExportingPdf] = useState(false);
   const [isExportingPptx, setIsExportingPptx] = useState(false);
-  const [launchingQuoteId, setLaunchingQuoteId] = useState<string | null>(null);
+  const [projectQuote, setProjectQuote] = useState<QuoteData | null>(null);
 
   // Sync DOWN signed quotes from the server every 3 seconds (so Admin sees signatures instantly)
   useEffect(() => {
@@ -374,40 +375,6 @@ export default function App({ openQuoteId, onQuoteOpened }: AppProps) {
     showToast(`Voorschotfactuur ${invoice.invoiceNumber} aangemaakt!`);
   };
 
-  const handleLaunchProjectFromQuote = async (targetQuote: QuoteData) => {
-    if (!targetQuote?.id || launchingQuoteId) return;
-    setLaunchingQuoteId(targetQuote.id);
-    try {
-      const res = await fetch(`/api/quotes/${encodeURIComponent(targetQuote.id)}/launch-project`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ quote: targetQuote }),
-      });
-      const data = await res.json();
-      if (!res.ok || !data?.success) {
-        showToast(data?.error || 'Kon project niet opstarten vanuit offerte.');
-        return;
-      }
-      if (data.quote) {
-        setQuotes((prev) => prev.map((q) => (q.id === data.quote.id ? data.quote : q)));
-      }
-      const parts: string[] = [];
-      if (data.clientCreated) parts.push('klant toegevoegd');
-      if (data.projectCreated) parts.push('project met fases en taak voor de voorschotfactuur aangemaakt');
-      if (data.oneDriveCreated) parts.push('OneDrive-map aangemaakt');
-      if (data.monthlyCreated) parts.push('maandelijks pakket gestart');
-      showToast(
-        parts.length > 0
-          ? `Project gestart (${parts.join(', ')})!`
-          : 'Project was al gekoppeld en staat klaar bij Projecten!'
-      );
-    } catch (err: any) {
-      showToast(err?.message || 'Netwerkfout bij opstarten project.');
-    } finally {
-      setLaunchingQuoteId(null);
-    }
-  };
-
   const handleExportPdf = async () => {
     setIsExportingPdf(true);
     try {
@@ -557,8 +524,7 @@ export default function App({ openQuoteId, onQuoteOpened }: AppProps) {
           onPrint={handlePrint}
           isExportingPdf={isExportingPdf}
           isExportingPptx={isExportingPptx}
-          onLaunchProject={() => handleLaunchProjectFromQuote(currentQuote)}
-          isLaunchingProject={launchingQuoteId === currentQuote.id}
+          onLaunchProject={() => setProjectQuote(currentQuote)}
         />
       )}
 
@@ -574,8 +540,7 @@ export default function App({ openQuoteId, onQuoteOpened }: AppProps) {
             onOpenAiGenerator={() => setIsAiModalOpen(true)}
             onDuplicateQuote={handleDuplicateQuote}
             onDeleteQuote={handleDeleteQuote}
-            onLaunchProject={handleLaunchProjectFromQuote}
-            launchingQuoteId={launchingQuoteId}
+            onLaunchProject={setProjectQuote}
           />
         )}
 
@@ -635,6 +600,17 @@ export default function App({ openQuoteId, onQuoteOpened }: AppProps) {
         onClose={() => setIsAiModalOpen(false)}
         onQuoteGenerated={handleApplyAiQuote}
       />
+
+      {projectQuote && (
+        <StartProjectPanel
+          quote={projectQuote}
+          onClose={() => setProjectQuote(null)}
+          onStarted={(started, message) => {
+            setQuotes((prev) => prev.map((q) => (q.id === started.id ? started : q)));
+            showToast(message);
+          }}
+        />
+      )}
 
       {/* Digital Signature Modal with Confetti */}
       <SignatureModal

@@ -46,7 +46,7 @@ import {
   sendMail,
 } from "./serverMail";
 import { retainerEndDate } from "./src/lib/retainers";
-import { DEFAULT_INVITE_BODY, DEFAULT_INVITE_SUBJECT, fillTemplate } from "./src/lib/emailTemplate";
+import { DEFAULT_INVITE_BODY, DEFAULT_INVITE_SUBJECT, fillTemplate, INVITE_BRAND, withoutOldInviteClosing } from "./src/lib/emailTemplate";
 
 
 dotenv.config();
@@ -286,29 +286,43 @@ app.post("/api/quotes/sync-portal", async (req, res) => {
 
 // Fetch live telemetry for a quote
 
-// 1-Click Project Launch from Signed Quote:
-// Creates/matches Client Hub client + contact, Project + 5 phases, OneDrive folder, and Monthly Project (idempotent)
+const launchingQuotes = new Set<string>();
+
+// Project starten vanuit een getekende offerte, met de gegevens die in het zijpaneel zijn ingevuld.
+// Sjabloontaken en een maandelijks traject worden daarna door het portaal zelf toegevoegd.
 app.post("/api/quotes/:quoteId/launch-project", async (req, res) => {
+  const { quoteId } = req.params;
+  if (launchingQuotes.has(quoteId)) {
+    return res.status(409).json({ success: false, error: "Dit project wordt al gestart. Wacht even." });
+  }
+  launchingQuotes.add(quoteId);
   try {
     if (!supabaseAdmin) return res.status(500).json({ success: false, error: "Supabase niet geconfigureerd" });
-    const { quoteId } = req.params;
-    let quote: any = req.body?.quote;
+    const input = req.body?.project || {};
+    const projectName = String(input.name || "").trim();
+    if (!projectName) return res.status(400).json({ success: false, error: "Vul een projecttitel in" });
 
-    if (!quote) {
-      const { data } = await supabaseAdmin.from("quotes").select("full_data").eq("id", quoteId).maybeSingle();
-      quote = data?.full_data;
-    }
+    const quote: any = await readQuote(supabaseAdmin, quoteId);
     if (!quote) return res.status(404).json({ success: false, error: "Offerte niet gevonden" });
+    if (quote.launchedProjectId) {
+      return res.status(409).json({ success: false, error: "Voor deze offerte is al een project gestart. Je vindt het bij Projecten." });
+    }
 
-    const companyName = String(quote.client?.companyName || "Nieuwe Klant").trim();
-    const projectName = String(quote.projectName || `Project ${companyName}`).trim();
+    let companyName = String(quote.client?.companyName || "Nieuwe Klant").trim();
     const normalize = (s: string) =>
       s.toLowerCase().replace(/\b(bv|bvba|nv|vof|commv|cv|vzw)\b/g, "").replace(/[^a-z0-9]/g, "");
 
     // 1. Find or create Client in Client Hub
     const { data: existingClients } = await supabaseAdmin.from("clients").select("id, name");
     const targetNorm = normalize(companyName);
-    let clientId = (existingClients || []).find((c: any) => normalize(c.name || "") === targetNorm)?.id;
+    const chosenClient = (existingClients || []).find((c: any) =>
+      input.clientId ? c.id === input.clientId : normalize(c.name || "") === targetNorm
+    );
+    if (input.clientId && !chosenClient) {
+      return res.status(400).json({ success: false, error: "De gekozen klant bestaat niet meer" });
+    }
+    if (chosenClient) companyName = chosenClient.name;
+    let clientId = chosenClient?.id;
     let clientCreated = false;
 
     if (!clientId) {
@@ -341,72 +355,55 @@ app.post("/api/quotes/:quoteId/launch-project", async (req, res) => {
       }
     }
 
-    // 2. Detect Project Category from selected items
-    const selectedItems = Array.isArray(quote.items) ? quote.items.filter((i: any) => i.selected) : [];
-    const hay = selectedItems.map((i: any) => `${i.name || ""} ${i.categoryId || ""}`).join(" ").toLowerCase();
-    let category = "Website";
-    if (hay.includes("brand") || hay.includes("huisstijl") || hay.includes("logo")) category = "Branding";
-    else if (hay.includes("social") || hay.includes("instagram") || hay.includes("facebook")) category = "Sociale Media";
-    else if (hay.includes("ads") || hay.includes("advertentie") || hay.includes("meta") || hay.includes("google")) category = "Advertentie";
-    if (hay.includes("website") || hay.includes("webshop")) category = "Website";
-
-    // 3. Find or create Project
-    const { data: existingProjects } = await supabaseAdmin
+    // 2. Project aanmaken
+    const quotePhases: any[] = input.useQuotePhases && Array.isArray(quote.timelinePhases) ? quote.timelinePhases : [];
+    const { data: insertedProject, error: projErr } = await supabaseAdmin
       .from("projects")
-      .select("id, name, client_id")
-      .eq("client_id", clientId);
-    let projectId =
-      quote.launchedProjectId ||
-      (existingProjects || []).find((p: any) => normalize(p.name || "") === normalize(projectName))?.id;
-    let projectCreated = false;
+      .insert([{
+        name: projectName,
+        description: String(input.description || ""),
+        client_id: clientId,
+        status: ["Open", "In Uitvoering", "Klaar"].includes(input.status) ? input.status : "Open",
+        progress: 0,
+        category: String(input.category || "Website"),
+        phase: quotePhases[0]?.title || input.phase || null,
+        deadline: /^\d{4}-\d{2}-\d{2}$/.test(input.deadline) ? input.deadline : null,
+      }])
+      .select("id")
+      .single();
+    if (projErr) throw projErr;
+    const projectId = insertedProject.id;
 
-    if (!projectId) {
-      const { data: insertedProject, error: projErr } = await supabaseAdmin
-        .from("projects")
-        .insert([{
-          name: projectName,
-          description: quote.projectSummary || `Opstart vanuit getekende offerte ${quote.quoteNumber || ""}`.trim(),
-          client_id: clientId,
-          status: "Open",
-          progress: 0,
-          category,
-        }])
-        .select("id")
-        .single();
-      if (projErr) throw projErr;
-      projectId = insertedProject.id;
-      projectCreated = true;
-      await ensureDepositInvoiceTask(supabaseAdmin, projectId, quote.paymentTerms).catch((e) =>
-        console.error("Taak voor voorschotfactuur aanmaken mislukt:", e)
-      );
+    // 3. Meteen op de offerte vastleggen, zodat een tweede klik geen tweede project maakt
+    const updatedQuote = await withQuoteLock(quoteId, async () => {
+      const stamped = {
+        ...((await readQuote(supabaseAdmin, quoteId)) || quote),
+        launchedClientId: clientId,
+        launchedProjectId: projectId,
+        launchedAt: new Date().toISOString(),
+      };
+      const { error } = await supabaseAdmin.from("quotes").update({ full_data: stamped }).eq("id", quoteId);
+      if (error) throw error;
+      return stamped;
+    });
+
+    const depositTaskCreated = await ensureDepositInvoiceTask(supabaseAdmin, projectId, quote.paymentTerms).catch((e) => {
+      console.error("Taak voor voorschotfactuur aanmaken mislukt:", e);
+      return false;
+    });
+
+    // 4. Fases uit de offerte overnemen als daarvoor gekozen is
+    if (quotePhases.length) {
+      const phases = quotePhases.map((tp: any, idx: number) => ({
+        id: `phase-${projectId}-${idx + 1}`,
+        name: tp.title || `Fase ${idx + 1}`,
+        description: tp.description || "",
+        status: idx === 0 ? ("Actief" as const) : ("Gepland" as const),
+        deliverables: Array.isArray(tp.deliverables) ? tp.deliverables : [],
+        clientVisible: true,
+      }));
+      updatePortalStore((s) => ({ ...s, projectPhases: { ...(s.projectPhases || {}), [projectId]: phases } }));
     }
-
-    // 4. Initialize 5 Project Phases in portal_store (if not yet set)
-    const phasesFromQuote =
-      Array.isArray(quote.timelinePhases) && quote.timelinePhases.length > 0
-        ? quote.timelinePhases.slice(0, 5).map((tp: any, idx: number) => ({
-            id: `phase-${projectId}-${idx + 1}`,
-            name: tp.title || `Fase ${idx + 1}`,
-            description: tp.description || "",
-            status: idx === 0 ? ("Actief" as const) : ("Gepland" as const),
-            deliverables: Array.isArray(tp.deliverables) ? tp.deliverables : [],
-            clientVisible: true,
-          }))
-        : [
-            { id: `phase-${projectId}-1`, name: "Kick-off & Strategie", description: "Intake, doelen en planning vastleggen.", status: "Actief" as const, deliverables: [], clientVisible: true },
-            { id: `phase-${projectId}-2`, name: "Concept & Ontwerp", description: "Visuele richting en eerste opzet.", status: "Gepland" as const, deliverables: [], clientVisible: true },
-            { id: `phase-${projectId}-3`, name: "Uitwerking & Bouw", description: "Volledige realisatie van alle onderdelen.", status: "Gepland" as const, deliverables: [], clientVisible: true },
-            { id: `phase-${projectId}-4`, name: "Feedback & Aanpassingen", description: "Samen finetunen op basis van feedback.", status: "Gepland" as const, deliverables: [], clientVisible: true },
-            { id: `phase-${projectId}-5`, name: "Oplevering & Livegang", description: "Finale controle en lancering.", status: "Gepland" as const, deliverables: [], clientVisible: true },
-          ];
-
-    updatePortalStore((s) => ({
-      ...s,
-      projectPhases: {
-        ...(s.projectPhases || {}),
-        [projectId]: s.projectPhases?.[projectId]?.length ? s.projectPhases[projectId] : phasesFromQuote,
-      },
-    }));
 
     // 5. Auto-create OneDrive project folder (best effort, non-blocking)
     let oneDriveCreated = false;
@@ -431,41 +428,20 @@ app.post("/api/quotes/:quoteId/launch-project", async (req, res) => {
       console.warn("OneDrive auto-folder during quote launch skipped:", odErr);
     }
 
-    // 6. Also ensure Monthly Project if recurring items exist
-    let monthlyCreated = false;
-    try {
-      const mRes = await ensureMonthlyProjectFromQuote(quote);
-      monthlyCreated = Boolean(mRes?.created);
-    } catch {
-      // ignore
-    }
-
-    // 7. Stamp launchedProjectId & launchedClientId back on quote in Supabase
-    const updatedQuote = await withQuoteLock(quoteId, async () => {
-      const stamped = {
-        ...((await readQuote(supabaseAdmin, quoteId)) || quote),
-        launchedClientId: clientId,
-        launchedProjectId: projectId,
-        launchedAt: new Date().toISOString(),
-      };
-      const { error } = await supabaseAdmin.from("quotes").update({ full_data: stamped }).eq("id", quoteId);
-      if (error) throw error;
-      return stamped;
-    });
-
     res.json({
       success: true,
       clientId,
       projectId,
       clientCreated,
-      projectCreated,
+      depositTaskCreated,
       oneDriveCreated,
-      monthlyCreated,
       quote: updatedQuote,
     });
   } catch (err: any) {
     console.error("Launch project from quote error:", err);
     res.status(500).json({ success: false, error: err?.message || "Kon project niet opstarten" });
+  } finally {
+    launchingQuotes.delete(quoteId);
   }
 });
 
@@ -513,13 +489,14 @@ app.post("/api/analytics/track", async (req, res) => {
   
   let current = quote.analytics;
   if (!current) {
-    current = { totalViews: 0, uniqueDevices: 1, totalTimeMinutes: 0, firstViewedAt: new Date().toLocaleTimeString("nl-BE", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "short" }), lastViewedAt: new Date().toLocaleTimeString("nl-BE", { hour: "2-digit", minute: "2-digit" }), lastDevice: deviceInfo, engagementScore: 60, sections: [ { sectionId: "pricing", name: "Investeringstabel & Prijzen", percentage: 45, timeSpentMinutes: 0, interestLevel: "normal" }, { sectionId: "scope", name: "Dienstenspecificatie & Scope", percentage: 12, timeSpentMinutes: 0, interestLevel: "normal" } ], events: [], lastSessionStartMs: {} };
+    current = { totalViews: 0, uniqueDevices: 1, totalTimeMinutes: 0, firstViewedAt: new Date().toLocaleTimeString("nl-BE", { timeZone: "Europe/Brussels", hour: "2-digit", minute: "2-digit", day: "2-digit", month: "short" }), lastViewedAt: new Date().toLocaleTimeString("nl-BE", { timeZone: "Europe/Brussels", hour: "2-digit", minute: "2-digit" }), lastDevice: deviceInfo, engagementScore: 60, sections: [ { sectionId: "pricing", name: "Investeringstabel & Prijzen", percentage: 45, timeSpentMinutes: 0, interestLevel: "normal" }, { sectionId: "scope", name: "Dienstenspecificatie & Scope", percentage: 12, timeSpentMinutes: 0, interestLevel: "normal" } ], events: [], lastSessionStartMs: {} };
   }
   if (!current.lastSessionStartMs) current.lastSessionStartMs = {};
   if (!Array.isArray(current.events)) current.events = [];
   if (!Array.isArray(current.sections)) current.sections = [];
-  const nowFormatted = new Date().toLocaleTimeString("nl-BE", { hour: "2-digit", minute: "2-digit" });
+  const nowFormatted = new Date().toLocaleTimeString("nl-BE", { timeZone: "Europe/Brussels", hour: "2-digit", minute: "2-digit" });
   current.lastViewedAt = 'Vandaag, ' + nowFormatted;
+  current.lastViewedAtMs = nowMs;
   current.lastDevice = deviceInfo;
 
   if (eventType === "session_start") {
@@ -737,7 +714,7 @@ app.get("/api/notifications", async (req, res) => {
     
     const topEvents = allEvents.slice(0, 25).map(ev => ({
       ...ev,
-      time: new Date(ev.timestamp).toLocaleDateString('nl-BE', { day: 'numeric', month: 'short' }) + ' · ' + new Date(ev.timestamp).toLocaleTimeString('nl-BE', { hour: '2-digit', minute: '2-digit' })
+      time: new Date(ev.timestamp).toLocaleDateString('nl-BE', { timeZone: 'Europe/Brussels', day: 'numeric', month: 'short' }) + ' · ' + new Date(ev.timestamp).toLocaleTimeString('nl-BE', { timeZone: 'Europe/Brussels', hour: '2-digit', minute: '2-digit' })
     }));
     
     return res.json({ success: true, notifications: topEvents });
@@ -787,13 +764,14 @@ app.post("/api/auth/invite", async (req, res) => {
       bedrijfsnaam: String(req.body.clientName || "je bedrijf"),
       portaal_link: data.properties.action_link,
     };
-    const body = template?.body?.includes("{portaal_link}") ? template.body : DEFAULT_INVITE_BODY;
+    const body = template?.body?.includes("{portaal_link}") ? withoutOldInviteClosing(template.body) : DEFAULT_INVITE_BODY;
     try {
       await sendClientMail(
         address,
         fillTemplate(template?.subject || DEFAULT_INVITE_SUBJECT, values),
         fillTemplate(body, values),
-        "Account activeren"
+        "Account activeren",
+        INVITE_BRAND
       );
     } catch (mailError) {
       // Dan liever de standaardmail van Supabase (Engels) dan geen uitnodiging
@@ -970,7 +948,8 @@ app.get('/api/calendar/outlook', async (req, res) => {
            title: summaryMatch ? summaryMatch[1].trim() : 'Outlook Meeting',
            type: 'Extern',
            date: startDate.toISOString().split('T')[0],
-           time: startDate.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' }),
+           // Enkel tijden met Z staan in UTC; de andere zijn al lokale tijd
+           time: startDate.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit', ...(/T\d{6}Z$/.test(startStr) ? { timeZone: 'Europe/Brussels' } : {}) }),
            location: locMatch ? locMatch[1].trim() : 'Outlook',
            isOutlook: true,
            rawDate: startDate,
@@ -1385,7 +1364,7 @@ app.get("/api/billit/quarter", async (req, res) => {
         inclVat: incl,
         vatRate: snappedRate,
         billitDate: o.OrderDate ? String(o.OrderDate).slice(0, 10) : "",
-        billitPaid: Boolean(o.Paid || o.OrderStatus === "Paid"),
+        billitPaid: Boolean(o.Paid || o.OrderStatus === "Paid" || (o.ToPay === 0 && o.TotalIncl > 0)),
       };
     };
 

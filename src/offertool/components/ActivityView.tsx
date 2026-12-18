@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { fetchLiveAnalytics } from '../services/telemetryService';
 import { formatSignedAt } from '../utils/signature';
+import { formatViewedAt } from '../utils/viewedAt';
 import { QuoteData } from '../types';
 import { Activity, Clock, CheckCircle, Mail, Eye, PenTool, Receipt, Smartphone, Users, Zap, Timer, ChevronDown } from 'lucide-react';
 import { cn } from '../../lib/utils';
@@ -85,7 +86,10 @@ export const ActivityView: React.FC<ActivityViewProps> = ({ quote }) => {
   if (liveAnalytics) {
     events.push({
       id: 'live-analytics-1',
-      timestamp: liveAnalytics.lastViewedAt || 'Recente activiteit',
+      timestamp: formatViewedAt(
+        liveAnalytics.lastViewedAtMs || liveAnalytics.events?.[0]?.createdAtMs,
+        liveAnalytics.lastViewedAt || 'Recente activiteit'
+      ),
       action: `Kijkgedrag & Engagement (Totaal: ${liveAnalytics.totalViews} weergaven)`,
       icon: <Eye className="w-4 h-4" />,
       color: 'bg-white text-ink border-ink',
@@ -222,7 +226,7 @@ export const ActivityView: React.FC<ActivityViewProps> = ({ quote }) => {
                           <div>
                             <div className="flex items-center justify-between gap-4 mb-0.5">
                               <h5 className="text-xs font-semibold text-ink">{evt.action}</h5>
-                              <span className="text-xs font-semibold text-ink-subtle">{evt.timestamp}</span>
+                              <span className="text-xs font-semibold text-ink-subtle">{formatViewedAt(evt.createdAtMs, evt.timestamp)}</span>
                             </div>
                             <p className="text-xs text-ink-muted">{evt.device} • {evt.location}</p>
                           </div>

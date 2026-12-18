@@ -26,15 +26,30 @@ export interface ProjectTemplateConfig {
 interface ProjectModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSave: (project: Project, monthlyConfig?: ProjectMonthlyConfig, template?: ProjectTemplateConfig) => void;
+  /** Geeft false terug als opslaan mislukt: het paneel blijft dan open met de ingevulde gegevens. */
+  onSave: (
+    project: Project,
+    monthlyConfig?: ProjectMonthlyConfig,
+    template?: ProjectTemplateConfig,
+    useQuotePhases?: boolean
+  ) => Promise<boolean>;
+  fromQuote?: {
+    label: string;
+    client: string;
+    isNewClient: boolean;
+    hasPhases: boolean;
+    hasRetainer: boolean;
+  };
 }
 
-export const ProjectModal = ({ isOpen, onClose, onSave }: ProjectModalProps) => {
+const QUOTE_PHASES = 'quote';
+
+export const ProjectModal = ({ isOpen, onClose, onSave, fromQuote }: ProjectModalProps) => {
   const { clients, teamMembers } = useDatabase();
 
   const [formData, setFormData] = React.useState<Partial<Project>>({
     name: '',
-    client: clients[0]?.name || '',
+    client: fromQuote ? fromQuote.client : clients[0]?.name || '',
     description: '',
     status: 'Open' as ProjectStatus,
     progress: 0,
@@ -44,6 +59,9 @@ export const ProjectModal = ({ isOpen, onClose, onSave }: ProjectModalProps) => 
     team: teamMembers.length > 0 ? [teamMembers[0]] : [],
   });
 
+  const [isSaving, setIsSaving] = React.useState(false);
+  // Een tweede klik kan binnenkomen voor React isSaving heeft verwerkt
+  const savingRef = React.useRef(false);
   const [templateId, setTemplateId] = React.useState('');
   const [startDate, setStartDate] = React.useState(() => new Date().toLocaleDateString('sv-SE'));
   const [templateAssigneeId, setTemplateAssigneeId] = React.useState('');
@@ -79,10 +97,10 @@ export const ProjectModal = ({ isOpen, onClose, onSave }: ProjectModalProps) => 
     setMonthlyTasks(p.tasks);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (template && !plan) return;
-    const monthlyConfig: ProjectMonthlyConfig | undefined = monthlyEnabled && monthlyTitle.trim()
+    if (savingRef.current || (template && !plan)) return;
+    const monthlyConfig: ProjectMonthlyConfig | undefined = monthlyEnabled && !fromQuote?.hasRetainer && monthlyTitle.trim()
       ? {
           enabled: true,
           title: monthlyTitle.trim(),
@@ -94,7 +112,9 @@ export const ProjectModal = ({ isOpen, onClose, onSave }: ProjectModalProps) => 
         }
       : undefined;
 
-    onSave(
+    savingRef.current = true;
+    setIsSaving(true);
+    const saved = await onSave(
       {
         ...formData,
         id: `PRJ-${Math.floor(Math.random() * 10000)}`,
@@ -102,8 +122,12 @@ export const ProjectModal = ({ isOpen, onClose, onSave }: ProjectModalProps) => 
         ...(plan && { phase: plan[0].name, deadline: plan[plan.length - 1].endDate }),
       } as Project,
       monthlyConfig,
-      plan && { plan, assigneeId: templateAssigneeId || undefined }
+      plan && { plan, assigneeId: templateAssigneeId || undefined },
+      templateId === QUOTE_PHASES
     );
+    savingRef.current = false;
+    setIsSaving(false);
+    if (!saved) return;
     setMonthlyEnabled(false);
     setTemplateId('');
     onClose();
@@ -134,8 +158,8 @@ export const ProjectModal = ({ isOpen, onClose, onSave }: ProjectModalProps) => 
           >
         <div className="p-6 border-b border-line flex items-center justify-between">
           <div>
-            <h2 className="text-base font-semibold text-ink">Nieuw Project Initialiseren</h2>
-            <p className="text-xs text-ink-muted font-semibold mt-1">Creatief Productieproces</p>
+            <h2 className="text-base font-semibold text-ink">{fromQuote ? 'Project starten' : 'Nieuw Project Initialiseren'}</h2>
+            <p className="text-xs text-ink-muted font-semibold mt-1">{fromQuote ? `Offerte ${fromQuote.label}` : 'Creatief Productieproces'}</p>
           </div>
           <button onClick={onClose} className="p-2 hover:bg-hover rounded-full text-ink-subtle transition-colors">
             <X size={24} />
@@ -147,7 +171,11 @@ export const ProjectModal = ({ isOpen, onClose, onSave }: ProjectModalProps) => 
           <fieldset className="space-y-2">
             <legend className="text-xs font-semibold text-ink-muted">Sjabloon</legend>
             <div className="flex flex-wrap gap-2">
-              {[{ id: '', label: 'Leeg project' }, ...PROJECT_TEMPLATES].map((t) => (
+              {[
+                { id: '', label: 'Leeg project' },
+                ...(fromQuote?.hasPhases ? [{ id: QUOTE_PHASES, label: 'Fases uit de offerte' }] : []),
+                ...PROJECT_TEMPLATES,
+              ].map((t) => (
                 <button
                   key={t.id}
                   type="button"
@@ -194,6 +222,9 @@ export const ProjectModal = ({ isOpen, onClose, onSave }: ProjectModalProps) => 
                 <option value="">
                   {clients.length > 0 ? '-- Selecteer bestaande klant --' : '-- Voeg eerst een klant toe via Klanten --'}
                 </option>
+                {fromQuote?.isNewClient && (
+                  <option value={fromQuote.client}>{fromQuote.client} (nieuwe klant uit offerte)</option>
+                )}
                 {clients.map(client => (
                   <option key={client.id} value={client.name}>{client.name}</option>
                 ))}
@@ -256,7 +287,7 @@ export const ProjectModal = ({ isOpen, onClose, onSave }: ProjectModalProps) => 
                 className="w-full rounded-control min-h-11 px-3 py-1.5 sm:min-h-9 text-sm border border-line-strong bg-panel outline-none focus:border-ink focus:ring-2 focus:ring-ink/15"
               />
             </div>
-            ) : (
+            ) : templateId !== QUOTE_PHASES && (
             <div className="space-y-2">
               <label className="text-xs font-semibold text-ink-muted">Projectfase</label>
               <select 
@@ -340,6 +371,11 @@ export const ProjectModal = ({ isOpen, onClose, onSave }: ProjectModalProps) => 
           )}
 
           {/* Optioneel maandelijks vervolgtraject direct koppelen */}
+          {fromQuote?.hasRetainer ? (
+            <p className="rounded-card border border-line bg-canvas p-4 text-sm text-ink-muted">
+              Het maandelijkse traject van deze offerte loopt al. Je vindt het bij Intern → Maandelijks.
+            </p>
+          ) : (
           <div className="rounded-card border border-line bg-canvas p-5 space-y-4">
             <label className="flex items-center justify-between gap-3 cursor-pointer">
               <div className="flex items-center gap-2.5">
@@ -443,6 +479,7 @@ export const ProjectModal = ({ isOpen, onClose, onSave }: ProjectModalProps) => 
               </div>
             )}
           </div>
+          )}
 
           </div>
           <div className="p-6 border-t border-line bg-canvas flex flex-col md:flex-row items-center justify-between gap-6 sticky bottom-0">
@@ -452,7 +489,7 @@ export const ProjectModal = ({ isOpen, onClose, onSave }: ProjectModalProps) => 
             </div>
             <div className="flex gap-4 w-full md:w-auto">
               <Button type="button" variant="secondary" className="flex-1 md:flex-none" onClick={onClose}>Annuleren</Button>
-              <Button type="submit" className="flex-1 md:flex-none">Project Starten</Button>
+              <Button type="submit" disabled={isSaving} className="flex-1 md:flex-none">{isSaving ? 'Bezig...' : 'Project Starten'}</Button>
             </div>
           </div>
         </form>

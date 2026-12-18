@@ -163,7 +163,8 @@ export async function sendDeadlineReminders(supabase: SupabaseClient) {
           `Beste ${contact.name || clientName},\n\n${
             one ? "Deze taak staat nog open en de deadline is voorbij:" : "Deze taken staan nog open en de deadline is voorbij:"
           }\n\n${lines}\n\nWe hebben dit van je nodig om verder te kunnen met je project. In het portaal vind je de details:\n${PORTAL_URL}\n\nIs het intussen in orde, of lukt het niet op tijd? Antwoord dan gerust op deze mail.\n\nMet vriendelijke groet,`,
-          "Open het portaal"
+          "Open het portaal",
+          { eyebrow: "Herinnering", title: one ? "Er staat nog een taak open" : "Er staan nog taken open" }
         );
       } else if (
         !(await sendInternalNotification(

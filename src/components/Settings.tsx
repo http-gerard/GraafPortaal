@@ -29,7 +29,7 @@ import { BufferSettingsCard } from './BufferSettingsCard';
 import { AccountManager } from './AccountManager';
 import {
   DEFAULT_INVITE_BODY,
-  DEFAULT_INVITE_SUBJECT,
+  DEFAULT_INVITE_SUBJECT, withoutOldInviteClosing,
   DEFAULT_QUOTE_BODY,
   DEFAULT_QUOTE_SUBJECT,
   DEFAULT_SIGNATURES,
@@ -118,7 +118,13 @@ export const Settings = ({ viewMode = 'agency' }: { viewMode?: 'agency' | 'clien
       .then(res => res.json())
       .then(data => {
         if (data.settings?.outlook_ics_url) setIcsUrl(data.settings.outlook_ics_url);
-        if (data.settings?.graaf_email_templates) setTemplates(prev => ({ ...prev, ...data.settings.graaf_email_templates }));
+        const savedTemplates = data.settings?.graaf_email_templates;
+        if (savedTemplates) {
+          setTemplates(prev => {
+            const next = { ...prev, ...savedTemplates };
+            return { ...next, portal_invite: { ...next.portal_invite, body: withoutOldInviteClosing(next.portal_invite.body || '') } };
+          });
+        }
         setSignatures(getSignatures(data.settings));
         if (data.settings?.graaf_timeline_templates) setTimelineTemplates(data.settings.graaf_timeline_templates);
       })
@@ -644,7 +650,7 @@ export const Settings = ({ viewMode = 'agency' }: { viewMode?: 'agency' | 'clien
               <div>
                 <h2 className="text-sm font-semibold text-ink">Mailhandtekeningen</h2>
                 <p className="text-xs text-ink-muted mt-1">
-                  Staan onder de offertemail. Uitnodigingen en herinneringen aan klanten krijgen de eerste handtekening.
+                  Staan onder de offertemail. Herinneringen aan klanten krijgen de eerste handtekening.
                 </p>
               </div>
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 *:min-w-0">

@@ -6,7 +6,7 @@ import { Project } from '../types';
 import { cn } from '../lib/utils';
 import { motion } from 'motion/react';
 import { ProjectModal, ProjectMonthlyConfig, ProjectTemplateConfig } from './ProjectModal';
-import { applyTemplate } from '../lib/projectTemplates';
+import { finishProjectSetup } from '../lib/projectSetup';
 import { supabase } from '../lib/supabase';
 
 const formatLastUpdated = (dateStr: string) => {
@@ -46,7 +46,7 @@ export const Projects = ({ onViewProject }: ProjectsProps) => {
       const clientId = clients.find(c => c.name === p.client)?.id;
       if (!clientId) {
         alert('Selecteer een bestaande klant uit Klanten (Client Hub).');
-        return;
+        return false;
       }
       const { data: proj, error } = await supabase.from('projects').insert([{
         name: p.name,
@@ -60,12 +60,6 @@ export const Projects = ({ onViewProject }: ProjectsProps) => {
       }]).select().single();
       
       if (!error && proj) {
-         await supabase.from('project_activities').insert([{
-           project_id: proj.id,
-           text: "Project succesvol opgestart",
-           type: 'start'
-         }]);
-
          const started = await fetch('/api/portal/project-started', {
            method: 'POST',
            headers: { 'Content-Type': 'application/json' },
@@ -75,43 +69,22 @@ export const Projects = ({ onViewProject }: ProjectsProps) => {
            alert('Het project is aangemaakt, maar de taak voor de voorschotfactuur niet. Voeg die zelf toe bij Taken.');
          }
 
-         if (monthlyConfig?.enabled && monthlyConfig.title) {
-           await fetch('/api/portal/monthly-projects', {
-             method: 'POST',
-             headers: { 'Content-Type': 'application/json' },
-             body: JSON.stringify({
-               clientId,
-               clientName: p.client.trim(),
-               projectId: proj.id,
-               projectName: proj.name,
-               title: monthlyConfig.title,
-               monthlyAmount: monthlyConfig.monthlyAmount,
-               billingCycle: monthlyConfig.billingCycle,
-               minMonths: monthlyConfig.minMonths,
-               owner: monthlyConfig.owner,
-               status: 'Actief',
-               deliverables: (monthlyConfig.deliverables || []).map((t, idx) => ({
-                 id: `del-${Date.now()}-${idx}`,
-                 title: t,
-               })),
-             }),
-           }).catch(console.error);
+         const failed = await finishProjectSetup(
+           { id: proj.id, name: proj.name, clientId, clientName: p.client.trim() },
+           monthlyConfig,
+           template
+         );
+         if (failed.length) {
+           alert(`Het project is aangemaakt, maar dit is niet gelukt: ${failed.join(', ')}. Vul dit zelf aan.`);
          }
       }
       if (error) throw error;
-      if (template && proj) {
-        try {
-          await applyTemplate(proj.id, template.plan, template.assigneeId);
-        } catch (templateError) {
-          console.error(templateError);
-          alert('Het project is aangemaakt, maar het sjabloon is niet volledig toegepast. Kijk de taken en fases na in het project.');
-        }
-      }
       await refreshData();
-      setIsProjectModalOpen(false);
+      return true;
     } catch (e) {
       console.error(e);
       alert('Fout bij opslaan');
+      return false;
     }
   };
 

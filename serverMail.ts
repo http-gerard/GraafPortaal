@@ -1,7 +1,7 @@
 import fs from "fs";
 import path from "path";
 import nodemailer from "nodemailer";
-import { getSignatures, renderMail } from "./src/lib/emailTemplate";
+import { getSignatures, renderMail, type MailBrand } from "./src/lib/emailTemplate";
 import { escapeHtml } from "./serverAuth";
 
 export const GERARD = "gerard@studio-graaf.be";
@@ -43,7 +43,7 @@ export async function getTransporter() {
   return transporter;
 }
 
-export async function sendMail(mail: { to: string; subject: string; html: string; cc?: string; bcc?: string; replyTo?: string }) {
+export async function sendMail(mail: { to: string; subject: string; html: string; cc?: string; bcc?: string; replyTo?: string; attachments?: { filename: string; path: string; cid: string }[] }) {
   const mailer = await getTransporter();
   // Regeleindes in een onderwerp (bv. uit een ticketnaam) horen daar niet
   const subject = mail.subject.replace(/[\r\n]+/g, " ");
@@ -81,13 +81,23 @@ export function readMailSettings(): Record<string, any> {
   }
 }
 
-/** Mail naar een klant, met de handtekening van Gérard eronder. */
-export function sendClientMail(to: string, subject: string, message: string, buttonLabel: string) {
+// Het logo reist mee in de mail: zo verschijnt het ook als het portaal op dat moment slaapt
+const LOGO_CID = "logo@studio-graaf";
+
+/** Mail naar een klant in de huisstijl. Antwoorden komen bij Gérard terecht. */
+export function sendClientMail(
+  to: string,
+  subject: string,
+  message: string,
+  buttonLabel: string,
+  brand: Omit<MailBrand, "logoSrc">
+) {
   const [signature] = getSignatures(readMailSettings());
   return sendMail({
     to,
     subject,
-    html: renderMail({ message, signature, buttonLabel }),
+    html: renderMail({ message, signature, buttonLabel, brand: { ...brand, logoSrc: `cid:${LOGO_CID}` } }),
+    attachments: [{ filename: "studio-graaf.png", path: path.join(process.cwd(), "public/logo.png"), cid: LOGO_CID }],
     replyTo: signature?.email || GERARD,
   });
 }
