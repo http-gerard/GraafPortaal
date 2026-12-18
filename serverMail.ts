@@ -6,7 +6,10 @@ import { escapeHtml } from "./serverAuth";
 
 export const GERARD = "gerard@studio-graaf.be";
 export const WARRE = "warre@studio-graaf.be";
-export const PORTAL_URL = process.env.RENDER_EXTERNAL_URL || "https://graafportaal.onrender.com";
+/** Vast adres van het portaal. Render geeft zelf alleen het onrender.com-adres door; met APP_URL kan het anders. */
+export const PORTAL_URL = (process.env.APP_URL || "https://portaal.studio-graaf.be").replace(/\/+$/, "");
+/** Online altijd het vaste adres, lokaal het adres waarop je aan het testen bent. */
+export const portalUrlFor = (localUrl?: string) => (process.env.RENDER ? PORTAL_URL : localUrl || PORTAL_URL);
 
 let transporter: any = null;
 

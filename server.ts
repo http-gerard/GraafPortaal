@@ -39,7 +39,7 @@ import {
   GERARD,
   getTransporter,
   internalMail,
-  PORTAL_URL,
+  portalUrlFor,
   readMailSettings,
   sendClientMail,
   sendInternalNotification,
@@ -736,7 +736,7 @@ app.post("/api/auth/invite", async (req, res) => {
 
     const sb = getSupabaseAuthAdmin();
     const address = String(email).trim().toLowerCase();
-    const redirectTo = req.headers.origin || PORTAL_URL;
+    const redirectTo = portalUrlFor(req.headers.origin);
     const { data, error } = await sb.auth.admin.generateLink({
       type: "invite",
       email: address,
@@ -879,7 +879,7 @@ app.post("/api/auth/generate-link", async (req, res) => {
     const { email } = req.body || {};
     if (!email) return res.status(400).json({ success: false, error: "E-mailadres ontbreekt" });
     const sb = getSupabaseAuthAdmin();
-    const origin = req.headers.origin || "https://graafportaal.onrender.com";
+    const origin = portalUrlFor(req.headers.origin);
     const { data, error } = await sb.auth.admin.generateLink({
       type: "recovery",
       email: String(email).trim().toLowerCase(),
@@ -970,8 +970,7 @@ app.get('/api/calendar/outlook', async (req, res) => {
 app.get("/api/teamleader/auth", (req, res) => {
   const TEAMLEADER_CLIENT_ID = process.env.TEAMLEADER_CLIENT_ID;
   if (!TEAMLEADER_CLIENT_ID) return res.status(500).json({ success: false, error: "Ontbrekende TEAMLEADER_CLIENT_ID in .env" });
-  // Change to your production URL when deploying
-  const baseUrl = process.env.RENDER_EXTERNAL_URL || process.env.APP_URL || 'http://localhost:3000';
+  const baseUrl = portalUrlFor(process.env.APP_URL || 'http://localhost:3000');
   const redirectUri = `${baseUrl}/api/teamleader/callback`;
   const url = `https://focus.teamleader.eu/oauth2/authorize?client_id=${TEAMLEADER_CLIENT_ID}&response_type=code&redirect_uri=${encodeURIComponent(redirectUri)}&state=${createState()}`;
   res.json({ success: true, url });
@@ -985,7 +984,7 @@ app.get("/api/teamleader/callback", async (req, res) => {
   const code = req.query.code;
   const TEAMLEADER_CLIENT_ID = process.env.TEAMLEADER_CLIENT_ID;
   const TEAMLEADER_CLIENT_SECRET = process.env.TEAMLEADER_CLIENT_SECRET;
-  const baseUrl = process.env.RENDER_EXTERNAL_URL || process.env.APP_URL || 'http://localhost:3000';
+  const baseUrl = portalUrlFor(process.env.APP_URL || 'http://localhost:3000');
   const redirectUri = `${baseUrl}/api/teamleader/callback`;
 
   try {
