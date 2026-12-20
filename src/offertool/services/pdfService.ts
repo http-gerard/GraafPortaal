@@ -1,3 +1,4 @@
+import { formatDay, MONEY } from '../utils/format';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { QuoteData } from '../types';
@@ -23,7 +24,6 @@ export const generatePdfDocument = async (quote: QuoteData): Promise<void> => {
 
   // Design Tokens & Brand Colors
   const darkNavy = [24, 26, 32]; // slate-900 Studio Graaf Charcoal
-  const brandPurple = [123, 104, 238]; // #7b68ee Studio Graaf Brand Purple
   const slateDark = [30, 41, 59]; // #1E293B
   const slateBody = [51, 65, 85]; // #334155
   const slateMuted = [100, 116, 139]; // #64748B
@@ -37,7 +37,7 @@ export const generatePdfDocument = async (quote: QuoteData): Promise<void> => {
   // Running Header
   const renderHeader = (isFirstPage: boolean) => {
     // Top decorative brand bar
-    doc.setFillColor(123, 104, 238); // #7b68ee Studio Graaf
+    doc.setFillColor(193, 237, 0); // groen van het logo
     doc.rect(0, 0, pageWidth, 3.5, 'F');
 
     // Official Studio Graaf Logo (same as website)
@@ -117,10 +117,10 @@ export const generatePdfDocument = async (quote: QuoteData): Promise<void> => {
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(7.5);
   doc.setTextColor(71, 85, 105);
-  doc.text(`T.a.v. ${quote.client.contactPerson || ''}${quote.client.jobTitle ? ` (${quote.client.jobTitle})` : ''}`, margin + 4.5, currentY + 16);
+  doc.text(quote.client.contactPerson ? `T.a.v. ${quote.client.contactPerson}${quote.client.jobTitle ? ` (${quote.client.jobTitle})` : ''}` : '', margin + 4.5, currentY + 16);
   const addressLine = [quote.client.address, `${quote.client.postalCode || ''} ${quote.client.city || ''}`.trim()].filter(Boolean).join(', ');
   doc.text(addressLine || '', margin + 4.5, currentY + 20.5);
-  doc.text(`BTW: ${quote.client.vatNumber || 'Niet opgegeven'}${quote.client.email ? ` • ${quote.client.email}` : ''}`, margin + 4.5, currentY + 25);
+  doc.text([quote.client.vatNumber && `BTW: ${quote.client.vatNumber}`, quote.client.email].filter(Boolean).join(' • '), margin + 4.5, currentY + 25);
   if (quote.projectName) {
     doc.setFont('helvetica', 'bold');
     doc.setTextColor(24, 26, 32);
@@ -149,12 +149,12 @@ export const generatePdfDocument = async (quote: QuoteData): Promise<void> => {
   doc.setFont('helvetica', 'bold');
   doc.text('Offertedatum:', rightCardX + 4.5, currentY + 16);
   doc.setFont('helvetica', 'normal');
-  doc.text(quote.createdAt || '', rightCardX + 32, currentY + 16);
+  doc.text(formatDay(quote.createdAt), rightCardX + 32, currentY + 16);
 
   doc.setFont('helvetica', 'bold');
   doc.text('Geldig tot:', rightCardX + 4.5, currentY + 20.5);
   doc.setFont('helvetica', 'normal');
-  doc.text(quote.validUntil || '', rightCardX + 32, currentY + 20.5);
+  doc.text(formatDay(quote.validUntil), rightCardX + 32, currentY + 20.5);
 
   doc.setFont('helvetica', 'bold');
   doc.text('Contactpersoon:', rightCardX + 4.5, currentY + 25);
@@ -235,8 +235,8 @@ export const generatePdfDocument = async (quote: QuoteData): Promise<void> => {
         serviceLabel,
         scopeContent,
         `${itemQty} ${item.unit || 'stuk'}`,
-        `€ ${itemPrice.toLocaleString('nl-NL', { minimumFractionDigits: 2 })}`,
-        `€ ${lineTotal.toLocaleString('nl-NL', { minimumFractionDigits: 2 })} ${typeLabel}`
+        `€ ${itemPrice.toLocaleString('nl-BE', MONEY)}`,
+        `€ ${lineTotal.toLocaleString('nl-BE', MONEY)} ${typeLabel}`
       ]);
     });
   });
@@ -346,7 +346,7 @@ export const generatePdfDocument = async (quote: QuoteData): Promise<void> => {
 
   let sumY = currentY + 5.5;
   doc.text('Subtotaal Eenmalig (excl. BTW):', summaryBoxX + 4.5, sumY);
-  doc.text(`€ ${(Number(oneOffSubtotal) || 0).toLocaleString('nl-NL', { minimumFractionDigits: 2 })}`, summaryBoxX + summaryBoxW - 4.5, sumY, { align: 'right' });
+  doc.text(`€ ${(Number(oneOffSubtotal) || 0).toLocaleString('nl-BE', MONEY)}`, summaryBoxX + summaryBoxW - 4.5, sumY, { align: 'right' });
 
   if (discountVal > 0) {
     sumY += 4.5;
@@ -355,13 +355,13 @@ export const generatePdfDocument = async (quote: QuoteData): Promise<void> => {
       ? `Korting (${discountVal}%):`
       : 'Korting:';
     doc.text(discountLabel, summaryBoxX + 4.5, sumY);
-    doc.text(`- € ${(Number(discountAmount) || 0).toLocaleString('nl-NL', { minimumFractionDigits: 2 })}`, summaryBoxX + summaryBoxW - 4.5, sumY, { align: 'right' });
+    doc.text(`- € ${(Number(discountAmount) || 0).toLocaleString('nl-BE', MONEY)}`, summaryBoxX + summaryBoxW - 4.5, sumY, { align: 'right' });
     doc.setTextColor(71, 85, 105);
   }
 
   sumY += 4.5;
   doc.text(`BTW (${vatRate}%):`, summaryBoxX + 4.5, sumY);
-  doc.text(`€ ${(Number(vatAmount) || 0).toLocaleString('nl-NL', { minimumFractionDigits: 2 })}`, summaryBoxX + summaryBoxW - 4.5, sumY, { align: 'right' });
+  doc.text(`€ ${(Number(vatAmount) || 0).toLocaleString('nl-BE', MONEY)}`, summaryBoxX + summaryBoxW - 4.5, sumY, { align: 'right' });
 
   sumY += 6;
   // Total Bar (Signature Dark Charcoal + Lime Text)
@@ -372,7 +372,7 @@ export const generatePdfDocument = async (quote: QuoteData): Promise<void> => {
   doc.setFontSize(8.5);
   doc.setTextColor(193, 237, 0); // Studio Graaf Lime
   doc.text('Totaal Eenmalig (incl. BTW):', summaryBoxX + 5, sumY + 1.6);
-  doc.text(`€ ${(Number(totalInclVat) || 0).toLocaleString('nl-NL', { minimumFractionDigits: 2 })}`, summaryBoxX + summaryBoxW - 5, sumY + 1.6, { align: 'right' });
+  doc.text(`€ ${(Number(totalInclVat) || 0).toLocaleString('nl-BE', MONEY)}`, summaryBoxX + summaryBoxW - 5, sumY + 1.6, { align: 'right' });
 
   if (monthlySubtotal > 0) {
     sumY += 8.5;
@@ -380,7 +380,7 @@ export const generatePdfDocument = async (quote: QuoteData): Promise<void> => {
     doc.setFontSize(7.5);
     doc.setTextColor(24, 26, 32);
     doc.text('Doorlopend / Maandelijks:', summaryBoxX + 4.5, sumY);
-    doc.text(`€ ${(Number(monthlySubtotal) || 0).toLocaleString('nl-NL', { minimumFractionDigits: 2 })} / mnd excl.`, summaryBoxX + summaryBoxW - 4.5, sumY, { align: 'right' });
+    doc.text(`€ ${(Number(monthlySubtotal) || 0).toLocaleString('nl-BE', MONEY)} / mnd excl.`, summaryBoxX + summaryBoxW - 4.5, sumY, { align: 'right' });
   }
 
   if (yearlySubtotal > 0) {
@@ -389,7 +389,7 @@ export const generatePdfDocument = async (quote: QuoteData): Promise<void> => {
     doc.setFontSize(7.5);
     doc.setTextColor(24, 26, 32);
     doc.text('Doorlopend / Jaarlijks:', summaryBoxX + 4.5, sumY);
-    doc.text(`€ ${(Number(yearlySubtotal) || 0).toLocaleString('nl-NL', { minimumFractionDigits: 2 })} / jaar excl.`, summaryBoxX + summaryBoxW - 4.5, sumY, { align: 'right' });
+    doc.text(`€ ${(Number(yearlySubtotal) || 0).toLocaleString('nl-BE', MONEY)} / jaar excl.`, summaryBoxX + summaryBoxW - 4.5, sumY, { align: 'right' });
   }
 
   currentY += summaryBoxH + 8;
@@ -432,7 +432,7 @@ export const generatePdfDocument = async (quote: QuoteData): Promise<void> => {
   doc.setTextColor(71, 85, 105);
   doc.text('Bedrijf: Studio Graaf VOF', margin + 4, currentY + 9.5);
   doc.text(`Naam: ${repName}`, margin + 4, currentY + 13.5);
-  doc.text(`Datum: ${quote.createdAt}`, margin + 4, currentY + 17.5);
+  doc.text(`Datum: ${formatDay(quote.createdAt)}`, margin + 4, currentY + 17.5);
 
   doc.setDrawColor(203, 213, 225);
   doc.line(margin + 4, currentY + 24, margin + sigBoxW - 4, currentY + 24);
@@ -486,7 +486,7 @@ export const generatePdfDocument = async (quote: QuoteData): Promise<void> => {
     doc.setFontSize(7.5);
     doc.setTextColor(71, 85, 105);
     doc.text(`Bedrijf: ${quote.client.companyName}`, clientSigX + 4, currentY + 9.5);
-    doc.text(`Naam: ${quote.client.contactPerson}`, clientSigX + 4, currentY + 13.5);
+    doc.text(`Naam: ${quote.client.contactPerson || ''}`, clientSigX + 4, currentY + 13.5);
     doc.text('Datum: .....................................................', clientSigX + 4, currentY + 17.5);
 
     doc.setDrawColor(203, 213, 225);
@@ -494,7 +494,7 @@ export const generatePdfDocument = async (quote: QuoteData): Promise<void> => {
     doc.setFont('helvetica', 'italic');
     doc.setFontSize(7);
     doc.setTextColor(148, 163, 184);
-    doc.text(`(Handtekening ${quote.client.contactPerson})`, clientSigX + 4, currentY + 27.5);
+    doc.text(`(Handtekening ${quote.client.contactPerson || quote.client.companyName})`, clientSigX + 4, currentY + 27.5);
   }
 
   // Add Page Numbers across all generated pages

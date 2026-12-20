@@ -14,7 +14,7 @@ import { Plus,
 import { Card, Badge, Button } from './UI';
 import { useDatabase } from '../contexts/DatabaseContext';
 import { supabase } from '../lib/supabase';
-import { cn } from '../lib/utils';
+import { cn, formatDate } from '../lib/utils';
 import { Ticket, TicketStatus } from '../types';
 import { AnimatePresence } from 'motion/react';
 import { TicketModal } from './TicketModal';
@@ -330,7 +330,7 @@ export const TicketOverview = ({ openTicketId, onTicketOpened }: TicketOverviewP
                     </div>
                     <div className="text-right whitespace-nowrap">
                       <p className="text-xs font-semibold text-ink-subtle mb-1">Datum</p>
-                      <p className="text-xs font-semibold text-ink">{ticket.updatedAt}</p>
+                      <p className="text-xs font-semibold text-ink">{formatDate(ticket.updatedAt || ticket.createdAt)}</p>
                     </div>
                     <button className="w-9 h-9 rounded-control bg-white border border-line flex items-center justify-center text-ink-subtle group-hover:text-ink group-hover:border-line-strong transition-colors">
                       <ChevronRight size={18} />

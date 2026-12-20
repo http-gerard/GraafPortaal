@@ -286,11 +286,11 @@ export const ProjectOneDriveDeliverables: React.FC<ProjectOneDriveDeliverablesPr
             {folderPath ? (
               <p className="text-xs font-medium text-ink-muted mt-0.5 flex items-center gap-1.5">
                 <FolderOpen size={12} className="text-info" />
-                <span>{folderPath}</span>
+                <span>{viewMode === 'client' ? folderPath.split('/').pop() : folderPath}</span>
               </p>
             ) : (
               <p className="text-xs text-ink-muted mt-0.5">
-                Foto&apos;s, video&apos;s en PDF&apos;s rechtstreeks uit jullie Microsoft OneDrive — 0 MB op de database.
+                {viewMode === 'client' ? 'Hier vindt u de bestanden die Studio Graaf met u deelt.' : "Foto's, video's en PDF's rechtstreeks uit jullie Microsoft OneDrive — 0 MB op de database."}
               </p>
             )}
           </div>

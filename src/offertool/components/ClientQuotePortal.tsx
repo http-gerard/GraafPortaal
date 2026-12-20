@@ -1,3 +1,4 @@
+import { formatDay, MONEY } from '../utils/format';
 import React, { useState, useEffect, useRef } from 'react';
 import { X, 
   Check, 
@@ -493,7 +494,7 @@ export const ClientQuotePortal: React.FC<ClientQuotePortalProps> = ({
             <div className="text-left sm:text-right shrink-0 bg-canvas p-4 rounded-card border border-line">
               <span className="text-xs font-semibold text-ink-muted block">Totale Investering</span>
               <span className="text-2xl font-semibold text-ink tabular-nums block mt-0.5">
-                €{totalOneOffExclVat.toLocaleString('nl-BE')}
+                €{totalOneOffExclVat.toLocaleString('nl-BE', MONEY)}
               </span>
               <span className="text-xs text-ink-muted block">excl. {quote.vatRate}% BTW</span>
             </div>
@@ -505,8 +506,10 @@ export const ClientQuotePortal: React.FC<ClientQuotePortalProps> = ({
               <span className="text-xs font-semibold text-ink-muted block">Opgesteld voor:</span>
               <span className="font-semibold text-ink text-sm block">{quote.client.companyName}</span>
               <p className="text-ink-muted">
-                T.a.v. {quote.client.contactPerson} ({quote.client.jobTitle})<br />
-                {quote.client.email} • {quote.client.vatNumber}
+                {quote.client.contactPerson && (
+                  <>T.a.v. {quote.client.contactPerson}{quote.client.jobTitle ? ` (${quote.client.jobTitle})` : ''}<br /></>
+                )}
+                {[quote.client.email, quote.client.vatNumber].filter(Boolean).join(' • ')}
               </p>
             </div>
 
@@ -562,7 +565,8 @@ export const ClientQuotePortal: React.FC<ClientQuotePortalProps> = ({
                     <span className="text-ink-muted block mt-0.5">{item.shortDescription}</span>
                   </div>
                   <span className="tabular-nums font-semibold text-ink text-sm shrink-0">
-                    €{(item.price * item.quantity).toLocaleString('nl-BE')}
+                    €{(item.price * item.quantity).toLocaleString('nl-BE', MONEY)}
+                    {item.billingType === 'monthly' ? ' / maand' : item.billingType === 'yearly' ? ' / jaar' : ''}
                   </span>
                 </div>
 
@@ -607,30 +611,30 @@ export const ClientQuotePortal: React.FC<ClientQuotePortalProps> = ({
           <div className="p-5 rounded-card bg-canvas border border-line space-y-3 text-xs">
             <div className="flex items-center justify-between text-ink-muted">
               <span>Subtotaal Eenmalig (excl. BTW):</span>
-              <span className="tabular-nums font-semibold text-ink">€{subtotalOneOff.toLocaleString('nl-BE')}</span>
+              <span className="tabular-nums font-semibold text-ink">€{subtotalOneOff.toLocaleString('nl-BE', MONEY)}</span>
             </div>
 
             {discountOneOff > 0 && (
               <div className="flex items-center justify-between text-success font-semibold">
                 <span>Pakketkorting ({quote.overallDiscountValue}%):</span>
-                <span className="tabular-nums">-€{discountOneOff.toLocaleString('nl-BE')}</span>
+                <span className="tabular-nums">-€{discountOneOff.toLocaleString('nl-BE', MONEY)}</span>
               </div>
             )}
 
             <div className="flex items-center justify-between text-ink-muted">
               <span>BTW ({quote.vatRate}%):</span>
-              <span className="tabular-nums font-semibold text-ink">€{vatAmountOneOff.toLocaleString('nl-BE')}</span>
+              <span className="tabular-nums font-semibold text-ink">€{vatAmountOneOff.toLocaleString('nl-BE', MONEY)}</span>
             </div>
 
             <div className="pt-3 border-t border-line flex items-center justify-between text-base font-semibold text-ink">
               <span>Totaal Eenmalig (incl. BTW):</span>
-              <span className="tabular-nums text-base text-ink">€{totalOneOffInclVat.toLocaleString('nl-BE')}</span>
+              <span className="tabular-nums text-base text-ink">€{totalOneOffInclVat.toLocaleString('nl-BE', MONEY)}</span>
             </div>
 
             {totalMonthlyExclVat > 0 && (
               <div className="pt-2 border-t border-line flex items-center justify-between text-xs text-info font-semibold">
                 <span>Maandelijks Terugkerend (excl. BTW):</span>
-                <span className="tabular-nums font-semibold">€{totalMonthlyExclVat.toLocaleString('nl-BE')} / maand</span>
+                <span className="tabular-nums font-semibold">€{totalMonthlyExclVat.toLocaleString('nl-BE', MONEY)} / maand</span>
               </div>
             )}
           </div>
@@ -680,7 +684,7 @@ export const ClientQuotePortal: React.FC<ClientQuotePortalProps> = ({
           </div>
 
           <div className="text-xs text-white/65 border-t border-white/15 pt-4 flex flex-col sm:flex-row justify-between gap-2">
-            <span>Geldig tot {quote.validUntil} • Studio Graaf Algemene Voorwaarden van toepassing</span>
+            <span>Geldig tot {formatDay(quote.validUntil)} • Studio Graaf Algemene Voorwaarden van toepassing</span>
             <span>Beveiligde SSL-verbinding & timestamp verificatie</span>
           </div>
         </section>

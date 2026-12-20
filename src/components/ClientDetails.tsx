@@ -22,6 +22,7 @@ import {
   Repeat,
   Circle,
   Trash2,
+  Pencil,
   Coins,
 } from 'lucide-react';
 import { Card, Badge, Button } from './UI';
@@ -48,6 +49,7 @@ export const ClientDetails = ({ clientId, onNavigateToProject, onNavigateToMonth
   const [activeTab, setActiveTab] = React.useState('projects');
   const [isAddingContact, setIsAddingContact] = React.useState(false);
   const [newContact, setNewContact] = React.useState({ name: '', email: '', role: '', phone: '' });
+  const [editingContactId, setEditingContactId] = React.useState<string | null>(null);
   const [isSubmittingContact, setIsSubmittingContact] = React.useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = React.useState(false);
   const [isInviteModalOpen, setIsInviteModalOpen] = React.useState(false);
@@ -55,6 +57,54 @@ export const ClientDetails = ({ clientId, onNavigateToProject, onNavigateToMonth
   const [isInviting, setIsInviting] = React.useState(false);
   const [inviteSuccess, setInviteSuccess] = React.useState(false);
   const [inviteError, setInviteError] = React.useState<string | null>(null);
+
+  const closeContactForm = () => {
+    setIsAddingContact(false);
+    setEditingContactId(null);
+    setNewContact({ name: '', email: '', role: '', phone: '' });
+  };
+
+  const handleSaveContact = async () => {
+    setIsSubmittingContact(true);
+    const contact = {
+      name: newContact.name.trim(),
+      email: newContact.email.trim(),
+      role: newContact.role.trim(),
+      phone: newContact.phone.trim(),
+    };
+    try {
+      const { error } = editingContactId
+        ? await supabase.from('client_contacts').update(contact).eq('id', editingContactId)
+        : await supabase.from('client_contacts').insert([{ ...contact, client_id: displayClient.id }]);
+      if (error) throw error;
+
+      let inviteProblem = '';
+      if (!editingContactId && contact.email) {
+        try {
+          const res = await fetch('/api/auth/invite', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              email: contact.email,
+              clientName: displayClient.name,
+              data: { role: 'client', client_id: displayClient.id, name: contact.name },
+            }),
+          });
+          if (!res.ok) inviteProblem = (await res.json().catch(() => null))?.error || 'De uitnodiging kon niet verstuurd worden.';
+        } catch {
+          inviteProblem = 'De uitnodiging kon niet verstuurd worden.';
+        }
+      }
+
+      await refreshData();
+      closeContactForm();
+      if (inviteProblem) alert(`${contact.name} is toegevoegd, maar niet uitgenodigd voor het portaal.\n\n${inviteProblem}`);
+    } catch (err: any) {
+      alert('Fout bij opslaan: ' + err.message);
+    } finally {
+      setIsSubmittingContact(false);
+    }
+  };
 
   const handleInviteClient = async () => {
     if (!inviteEmail) return;
@@ -281,7 +331,7 @@ export const ClientDetails = ({ clientId, onNavigateToProject, onNavigateToMonth
         </div>
         <div className="flex flex-col items-start gap-4 sm:items-end">
           <div className="flex flex-wrap gap-2">
-            <Button variant="outline" className="gap-2 border-ink text-ink hover:bg-selected" onClick={() => { setIsInviteModalOpen(true); setInviteEmail(displayClient.email || ''); }}>
+            <Button variant="outline" className="gap-2 border-ink text-ink hover:bg-selected" onClick={() => { setIsInviteModalOpen(true); setInviteEmail(clientContacts.find(c => c.client_id === displayClient.id && c.email)?.email || ''); }}>
               <Lock size={16} />
               Activeer Portaal
             </Button>
@@ -329,12 +379,13 @@ export const ClientDetails = ({ clientId, onNavigateToProject, onNavigateToMonth
           <div className="space-y-6">
             <div className="flex justify-between items-center">
               <h3 className="font-semibold text-ink">Contactpersonen</h3>
-              <Button onClick={() => setIsAddingContact(true)} size="sm" className="gap-2">
+              <Button onClick={() => { closeContactForm(); setIsAddingContact(true); }} size="sm" className="gap-2">
                 <Plus size={16} /> Contact toevoegen
               </Button>
+            </div>
             {isAddingContact && (
               <Card className="p-6 bg-canvas border border-line">
-                <h4 className="font-semibold text-ink mb-4">Nieuw contact toevoegen</h4>
+                <h4 className="font-semibold text-ink mb-4">{editingContactId ? 'Contact bewerken' : 'Nieuw contact toevoegen'}</h4>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
                   <div>
                     <label className="text-xs font-semibold text-ink-muted mb-1 block">Naam *</label>
@@ -353,58 +404,23 @@ export const ClientDetails = ({ clientId, onNavigateToProject, onNavigateToMonth
                     <input type="text" value={newContact.phone} onChange={e => setNewContact({...newContact, phone: e.target.value})} className="w-full rounded-control min-h-11 px-3 py-1.5 sm:min-h-9 text-sm border border-line-strong bg-panel outline-none focus:border-ink focus:ring-2 focus:ring-ink/15" />
                   </div>
                 </div>
+                {editingContactId && (
+                  <p className="mb-4 text-xs text-ink-muted">
+                    Een nieuw e-mailadres geldt voor mails en offertes. Het verandert niet waarmee iemand inlogt: nodig het nieuwe adres daarvoor uit via "Activeer Portaal".
+                  </p>
+                )}
                 <div className="flex justify-end gap-2">
-                  <Button variant="secondary" size="sm" onClick={() => setIsAddingContact(false)}>Annuleren</Button>
+                  <Button variant="secondary" size="sm" onClick={closeContactForm}>Annuleren</Button>
                   <Button 
                     size="sm" 
                     disabled={!newContact.name || isSubmittingContact}
-                    onClick={async () => {
-                      setIsSubmittingContact(true);
-                      try {
-                        const { supabase } = await import('../lib/supabase');
-                        const { error } = await supabase.from('client_contacts').insert([{
-                          client_id: displayClient.id,
-                          name: newContact.name,
-                          email: newContact.email,
-                          role: newContact.role,
-                          phone: newContact.phone
-                        }]);
-                        if (error) throw error;
-                        
-                        if (newContact.email) {
-                          try {
-                            const inviteRes = await fetch('/api/auth/invite', {
-                              method: 'POST',
-                              headers: { 'Content-Type': 'application/json' },
-                              body: JSON.stringify({ 
-                                email: newContact.email,
-                                data: {
-                                  role: 'client',
-                                  client_id: displayClient.id,
-                                  name: newContact.name
-                                }
-                              })
-                            });
-                            if (!inviteRes.ok) console.error("Kon email niet uitnodigen");
-                          } catch(e) {}
-                        }
-                        
-                        await refreshData();
-                        setIsAddingContact(false);
-                        setNewContact({ name: '', email: '', role: '', phone: '' });
-                      } catch (err: any) {
-                        alert('Fout bij toevoegen: ' + err.message);
-                      } finally {
-                        setIsSubmittingContact(false);
-                      }
-                    }}
+                    onClick={handleSaveContact}
                   >
-                    {isSubmittingContact ? 'Bezig...' : 'Opslaan & Uitnodigen'}
+                    {isSubmittingContact ? 'Bezig...' : editingContactId || !newContact.email.trim() ? 'Opslaan' : 'Opslaan & Uitnodigen'}
                   </Button>
                 </div>
               </Card>
             )}
-            </div>
             
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {clientContacts.filter(c => c.client_id === displayClient.id).length > 0 ? (
@@ -420,18 +436,36 @@ export const ClientDetails = ({ clientId, onNavigateToProject, onNavigateToMonth
                           <p className="text-xs font-semibold text-ink">{contact.role || 'Contact'}</p>
                         </div>
                       </div>
-                      <button 
+                      <div className="flex items-center">
+                      <button
+                        type="button"
+                        aria-label={`${contact.name} bewerken`}
+                        title="Bewerken"
                         onClick={() => {
-                          if(window.confirm('Verwijderen?')) {
+                          setNewContact({ name: contact.name || '', email: contact.email || '', role: contact.role || '', phone: contact.phone || '' });
+                          setEditingContactId(contact.id);
+                          setIsAddingContact(true);
+                        }}
+                        className="cursor-pointer p-2 text-ink-subtle transition-colors hover:text-ink"
+                      >
+                        <Pencil size={15} />
+                      </button>
+                      <button 
+                        type="button"
+                        aria-label={`${contact.name} verwijderen`}
+                        title="Verwijderen"
+                        onClick={() => {
+                          if(window.confirm(`${contact.name} verwijderen als contactpersoon?`)) {
                             import('../lib/supabase').then(({ supabase }) => {
                               supabase.from('client_contacts').delete().eq('id', contact.id).then(() => refreshData());
                             });
                           }
                         }}
-                        className="text-ink-subtle hover:text-danger transition-colors p-1"
+                        className="cursor-pointer p-2 text-ink-subtle transition-colors hover:text-danger"
                       >
                         <X size={16} />
                       </button>
+                      </div>
                     </div>
                     <div className="space-y-2 mt-4 text-xs text-ink-muted font-medium">
                       {contact.email && <div className="flex items-center gap-2"><Mail size={14} className="text-ink-subtle"/> {contact.email}</div>}
@@ -948,7 +982,7 @@ export const ClientDetails = ({ clientId, onNavigateToProject, onNavigateToMonth
                           <Badge variant={t.status === 'Opgelost' ? 'healthy' : t.status === 'Nieuw' ? 'on-hold' : 'default'}>
                             {t.status}
                           </Badge>
-                          <span className="text-xs font-semibold text-ink-subtle">{t.updatedAt}</span>
+                          <span className="text-xs font-semibold text-ink-subtle">{formatDate(t.updatedAt || t.createdAt)}</span>
                         </div>
                       </Card>
                     );

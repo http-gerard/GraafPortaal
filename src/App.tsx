@@ -109,6 +109,26 @@ export default function App() {
   useEffect(() => {
     if (userId && portalClientId) setActiveTab('portal');
   }, [userId, portalClientId, setActiveTab]);
+
+  // Na afmelden mag de volgende gebruiker niet op het scherm van de vorige terechtkomen
+  const hadUser = React.useRef(false);
+  useEffect(() => {
+    if (userId) {
+      hadUser.current = true;
+      return;
+    }
+    if (!hadUser.current) return;
+    hadUser.current = false;
+    setActiveTab('overview');
+    setSelectedProjectId(null);
+    setSelectedClientId(null);
+    try {
+      Object.keys(sessionStorage).filter((key) => key.startsWith('graaf_')).forEach((key) => sessionStorage.removeItem(key));
+    } catch {
+      // ignore
+    }
+  }, [userId, setActiveTab]);
+
   const [isTaskModalOpen, setIsTaskModalOpen] = React.useState(false);
   const [selectedProjectId, setSelectedProjectId] = React.useState<string | null>(() => {
     try {
@@ -124,6 +144,12 @@ export default function App() {
       return null;
     }
   });
+
+  // Een ander scherm begint bovenaan
+  React.useEffect(() => {
+    // Accolades zijn nodig: nieuwe browsers geven hier iets terug waar React op vastloopt
+    window.scrollTo(0, 0);
+  }, [activeTab, selectedProjectId, selectedClientId]);
 
   React.useEffect(() => {
     const params = new URLSearchParams(window.location.search);

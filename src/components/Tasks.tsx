@@ -3,7 +3,7 @@ import { Plus, CheckCircle, Clock, Circle, MoreHorizontal, Filter, SortAsc, X, I
 import { Card, Badge, Button } from './UI';
 import { useDatabase } from '../contexts/DatabaseContext';
 import { supabase } from '../lib/supabase';
-import { cn, formatDate } from '../lib/utils';
+import { byDueDate, cn, formatDate } from '../lib/utils';
 import { Task, TaskStatus, TeamMember } from '../types';
 import { motion, AnimatePresence } from 'motion/react';
 import { TaskDetailOverlay } from './TaskDetailOverlay';
@@ -50,8 +50,8 @@ export const Tasks = ({
     selectedAssigneeId === 'all' || t.assignee?.id === selectedAssigneeId
   );
 
-  const toStartTasks = filteredByAssignee.filter(t => t.status === 'Te Doen');
-  const inProgressTasks = filteredByAssignee.filter(t => t.status === 'In Uitvoering');
+  const toStartTasks = filteredByAssignee.filter(t => t.status === 'Te Doen').sort(byDueDate);
+  const inProgressTasks = filteredByAssignee.filter(t => t.status === 'In Uitvoering').sort(byDueDate);
   const completedTasks = filteredByAssignee.filter(t => t.status === 'Klaar');
 
   const handleStatusChange = async (taskId: string, newStatus: TaskStatus) => {
@@ -133,8 +133,19 @@ export const Tasks = ({
                 >
                   <td className={cn("w-1 p-0 transition-colors", statusColor)}></td>
                   <td className="px-4 py-3 overflow-hidden">
-                    <div className="flex items-center gap-3 truncate">
-                      <CheckCircle size={18} className={cn("flex-shrink-0 transition-colors", task.status === 'Klaar' ? "text-ink" : "text-ink-subtle group-hover:text-ink")} />
+                    <div className="flex items-center gap-3">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleStatusChange(task.id, task.status === 'Klaar' ? 'Te Doen' : 'Klaar');
+                        }}
+                        aria-label={task.status === 'Klaar' ? `${task.name} terug openzetten` : `${task.name} afronden`}
+                        title={task.status === 'Klaar' ? 'Terug openzetten' : 'Afronden'}
+                        className="-m-2 shrink-0 cursor-pointer rounded-control p-2 text-ink-subtle transition-colors hover:bg-selected hover:text-ink"
+                      >
+                        {task.status === 'Klaar' ? <CheckCircle size={18} className="text-ink" aria-hidden /> : <Circle size={18} aria-hidden />}
+                      </button>
                       <div className="min-w-0">
                         <span className={cn("font-semibold text-sm truncate block", task.status === 'Klaar' ? "text-ink-subtle line-through" : "text-ink")}>{task.name}</span>
                         {task.description && <span className="text-xs text-ink-subtle truncate block max-w-[240px]">{task.description}</span>}
@@ -186,7 +197,7 @@ export const Tasks = ({
                   </td>
                   <td className="px-4 py-3 text-ink-muted text-sm font-medium">{formatDate(task.dueDate)}</td>
                   <td className="px-4 py-3 text-right">
-                    <div className="flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                    <div className="flex items-center justify-end gap-1 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
                       <button 
                         onClick={(e) => handleEditTask(e, task)}
                         className="p-1.5 text-ink-subtle hover:text-ink hover:bg-selected rounded-control transition-colors"

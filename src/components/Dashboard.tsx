@@ -2,7 +2,7 @@ import * as React from 'react';
 import { AlertCircle, AlertTriangle, CheckCircle2, Info, MessageSquare, Plus } from 'lucide-react';
 import { useDatabase } from '../contexts/DatabaseContext';
 import { supabase } from '../lib/supabase';
-import { cn, daysUntil, formatDate } from '../lib/utils';
+import { byDueDate, cn, daysUntil, formatDate } from '../lib/utils';
 import { Meeting, Priority, Task, Ticket, TicketType } from '../types';
 import { AnimatePresence } from 'motion/react';
 import { TicketModal } from './TicketModal';
@@ -77,20 +77,23 @@ export const Dashboard = ({ onViewProject, onNavigate, onAddTask }: DashboardPro
   };
 
   const openTasks = tasks.filter(t => t.status !== 'Klaar');
-  const notStartedTasks = tasks.filter(t => t.status === 'Te Doen');
+  const notStartedTasks = tasks.filter(t => t.status === 'Te Doen').sort(byDueDate);
   const newTickets = tickets.filter(t => t.status === 'Nieuw');
-  const plannedMeetings = meetings.filter(m => m.status === 'Gepland');
-  const projectsNearDeadline = projects.filter(p => {
-    const days = daysUntil(p.deadline);
+  const plannedMeetings = meetings.filter(m => m.status === 'Gepland' && (daysUntil(m.date) ?? 0) >= 0);
+  const isThisWeek = (date?: string) => {
+    const days = daysUntil(date);
     return days !== null && days >= 0 && days <= 7;
-  });
+  };
+  const projectsNearDeadline = projects.filter(p => p.status !== 'Klaar' && isThisWeek(p.deadline));
+  const tasksNearDeadline = openTasks.filter(t => isThisWeek(t.dueDate)).sort(byDueDate);
+  const nearDeadlineCount = projectsNearDeadline.length + tasksNearDeadline.length;
 
   // Enkel bij de eerste keer laden, niet bij elke verversing op de achtergrond.
   const isFirstLoad = isLoading && projects.length === 0 && tasks.length === 0;
 
   const stats = [
     { label: 'Open taken', value: openTasks.length, tab: 'tasks' },
-    { label: 'Deadlines binnen 7 dagen', value: projectsNearDeadline.length, tab: 'projects' },
+    { label: 'Deadlines binnen 7 dagen', value: nearDeadlineCount, tab: projectsNearDeadline.length ? 'projects' : 'tasks' },
     { label: 'Nieuwe tickets', value: newTickets.length, tab: 'tickets' },
     { label: 'Geplande meetings', value: plannedMeetings.length, tab: 'agenda' },
   ];
@@ -161,11 +164,11 @@ export const Dashboard = ({ onViewProject, onNavigate, onAddTask }: DashboardPro
             )}
           </Panel>
 
-          <Panel title="Deadlines binnen 7 dagen" count={isFirstLoad ? undefined : projectsNearDeadline.length} action={{ label: 'Alle projecten', onClick: () => onNavigate('projects') }}>
+          <Panel title="Deadlines binnen 7 dagen" count={isFirstLoad ? undefined : nearDeadlineCount} action={{ label: 'Alle projecten', onClick: () => onNavigate('projects') }}>
             {isFirstLoad ? (
               <SkeletonRows />
-            ) : projectsNearDeadline.length === 0 ? (
-              <EmptyState>Geen projecten met een deadline deze week.</EmptyState>
+            ) : nearDeadlineCount === 0 ? (
+              <EmptyState>Geen projecten of taken met een deadline deze week.</EmptyState>
             ) : (
               <div className="divide-y divide-line">
                 {projectsNearDeadline.map(project => (
@@ -176,6 +179,15 @@ export const Dashboard = ({ onViewProject, onNavigate, onAddTask }: DashboardPro
                     </span>
                     <ProgressBar value={project.progress} label={`Voortgang ${project.name}`} />
                     <span className="w-20 text-right"><DueDate value={project.deadline} /></span>
+                  </PanelRow>
+                ))}
+                {tasksNearDeadline.slice(0, 6).map(task => (
+                  <PanelRow key={task.id} onClick={() => setSelectedTask(task)} className="flex flex-wrap items-center gap-x-6 gap-y-2">
+                    <span className="min-w-0 flex-1 basis-48">
+                      <span className="block truncate text-sm font-medium text-ink">{task.name}</span>
+                      <span className="mt-0.5 block truncate text-xs text-ink-subtle">Taak{task.project ? ` · ${task.project}` : ''}</span>
+                    </span>
+                    <span className="w-20 text-right"><DueDate value={task.dueDate} /></span>
                   </PanelRow>
                 ))}
               </div>

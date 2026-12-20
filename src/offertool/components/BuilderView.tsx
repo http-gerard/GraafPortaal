@@ -1,3 +1,4 @@
+import { MONEY } from '../utils/format';
 import React, { useState } from 'react';
 import { QuoteData, ServiceCategory, ServiceItem, BillingType } from '../types';
 import { CategoryValueExplainer } from './CategoryValueExplainer';
@@ -246,8 +247,8 @@ export const BuilderView: React.FC<BuilderViewProps> = ({
                   <div className="flex items-center gap-2 shrink-0" onClick={(e) => e.stopPropagation()}>
                     {/* Category Total */}
                     <span className="text-xs tabular-nums font-semibold text-ink">
-                      € {(Number(catTotalOneOff) || 0).toLocaleString('nl-NL')}
-                      {catTotalMonthly > 0 && <span className="text-ink font-semibold bg-selected px-1.5 py-0.5 rounded-md text-xs ml-1">+ €{(Number(catTotalMonthly) || 0).toLocaleString('nl-NL')}/m</span>}
+                      € {(Number(catTotalOneOff) || 0).toLocaleString('nl-BE', MONEY)}
+                      {catTotalMonthly > 0 && <span className="text-ink font-semibold bg-selected px-1.5 py-0.5 rounded-md text-xs ml-1">+ €{(Number(catTotalMonthly) || 0).toLocaleString('nl-BE', MONEY)}/m</span>}
                     </span>
 
                     {/* Explainer Toggle */}
@@ -296,14 +297,14 @@ export const BuilderView: React.FC<BuilderViewProps> = ({
                       return (
                         <div
                           key={item.id}
-                          className={`px-4 py-3 flex items-center justify-between gap-4 transition-colors group ${
+                          className={`px-4 py-3 flex flex-col md:flex-row md:items-center justify-between gap-3 md:gap-4 transition-colors group ${
                             item.selected
                               ? 'bg-white hover:bg-hover'
                               : 'bg-canvas hover:bg-hover opacity-60'
                           }`}
                         >
                           {/* Left: Checkbox + Title & Description */}
-                          <div className="flex items-center gap-3 min-w-0 flex-1">
+                          <div className="flex items-start md:items-center gap-3 min-w-0 flex-1">
                             <button
                               onClick={() => handleToggleItem(item.id)}
                               className={`w-5 h-5 rounded-control border flex items-center justify-center shrink-0 transition-colors cursor-pointer ${
@@ -361,7 +362,7 @@ export const BuilderView: React.FC<BuilderViewProps> = ({
                                     e.target.style.height = 'auto';
                                     e.target.style.height = e.target.scrollHeight + 'px';
                                   }}
-                                  className="w-full text-xs text-ink-muted focus:text-ink bg-transparent hover:bg-selected focus:bg-white border border-transparent hover:border-line focus:border-ink focus:ring-1 focus:ring-ink/15 rounded-control px-1.5 py-0.5 transition-colors outline-none resize-none leading-relaxed"
+                                  className="w-full text-xs text-ink-muted focus:text-ink bg-transparent hover:bg-selected focus:bg-white border border-transparent hover:border-line focus:border-ink focus:ring-1 focus:ring-ink/15 rounded-control px-1.5 py-0.5 transition-colors outline-none resize-none leading-relaxed field-sizing-content"
                                 />
                               </div>
 
@@ -388,7 +389,7 @@ export const BuilderView: React.FC<BuilderViewProps> = ({
                                         const newScope = (item.detailedScope || []).filter((_, idx) => idx !== scopeIdx);
                                         handleUpdateItem(item.id, { detailedScope: newScope });
                                       }}
-                                      className="text-ink-subtle hover:text-danger p-0.5 rounded-control opacity-0 group-hover/scope:opacity-100 transition-opacity shrink-0 cursor-pointer"
+                                      className="text-ink-subtle hover:text-danger p-0.5 rounded-control md:opacity-0 group-hover/scope:opacity-100 transition-opacity shrink-0 cursor-pointer"
                                       title="Verwijder dit punt"
                                     >
                                       <X className="w-3 h-3" />
@@ -412,7 +413,7 @@ export const BuilderView: React.FC<BuilderViewProps> = ({
                           </div>
 
                           {/* Right: Quantity, Price & Total */}
-                          <div className="flex items-center gap-2.5 shrink-0">
+                          <div className="flex flex-wrap items-center gap-2.5 shrink-0 pl-8 md:pl-0">
                             {/* Quantity Input */}
                             <div className="flex items-center bg-canvas rounded-control border border-line px-1.5 py-0.5">
                               <input
@@ -442,14 +443,14 @@ export const BuilderView: React.FC<BuilderViewProps> = ({
                             {/* Line Total */}
                             <div className="w-20 text-right tabular-nums">
                               <span className="text-xs font-semibold text-ink">
-                                € {(Number(lineTotal) || 0).toLocaleString('nl-NL')}
+                                € {(Number(lineTotal) || 0).toLocaleString('nl-BE', MONEY)}
                               </span>
                             </div>
 
                             {/* Delete button on hover */}
                             <button
                               onClick={() => handleDeleteItem(item.id)}
-                              className="p-1 rounded-control text-ink-muted hover:text-danger opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
+                              className="p-1 rounded-control text-ink-muted hover:text-danger md:opacity-0 md:group-hover:opacity-100 transition-opacity cursor-pointer"
                               title="Verwijder dienst"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
@@ -543,7 +544,7 @@ export const BuilderView: React.FC<BuilderViewProps> = ({
               <div className="flex items-center justify-between text-ink-muted">
                 <span>Subtotaal Eenmalig:</span>
                 <span className="tabular-nums font-semibold text-ink">
-                  € {(Number(oneOffSubtotal) || 0).toLocaleString('nl-NL', { minimumFractionDigits: 2 })}
+                  € {(Number(oneOffSubtotal) || 0).toLocaleString('nl-BE', MONEY)}
                 </span>
               </div>
 
@@ -568,7 +569,7 @@ export const BuilderView: React.FC<BuilderViewProps> = ({
               {(quote.overallDiscountValue || 0) > 0 && (
                 <div className="flex items-center justify-between text-danger text-xs font-semibold">
                   <span>Kortingsbedrag:</span>
-                  <span className="tabular-nums">- € {(Number(discountAmount) || 0).toLocaleString('nl-NL', { minimumFractionDigits: 2 })}</span>
+                  <span className="tabular-nums">- € {(Number(discountAmount) || 0).toLocaleString('nl-BE', MONEY)}</span>
                 </div>
               )}
 
@@ -589,23 +590,23 @@ export const BuilderView: React.FC<BuilderViewProps> = ({
               <div className="flex items-center justify-between text-ink-muted">
                 <span>BTW Bedrag ({quote.vatRate || 21}%):</span>
                 <span className="tabular-nums font-semibold text-ink">
-                  € {(Number(vatAmount) || 0).toLocaleString('nl-NL', { minimumFractionDigits: 2 })}
+                  € {(Number(vatAmount) || 0).toLocaleString('nl-BE', MONEY)}
                 </span>
               </div>
             </div>
 
             {/* Total Highlight Box */}
             <div className="p-4 rounded-md bg-ink text-white space-y-1">
-              <div className="flex items-baseline justify-between">
+              <div className="flex items-baseline justify-between gap-3">
                 <span className="text-xs font-semibold text-accent">
                   Totaal Eenmalig (incl. BTW)
                 </span>
-                <span className="text-base font-semibold text-accent tabular-nums">
-                  € {(Number(totalInclVat) || 0).toLocaleString('nl-NL', { minimumFractionDigits: 2 })}
+                <span className="text-base font-semibold text-accent tabular-nums whitespace-nowrap">
+                  € {(Number(totalInclVat) || 0).toLocaleString('nl-BE', MONEY)}
                 </span>
               </div>
               <div className="text-right text-xs text-white/65">
-                (€ {(Number(finalOneOff) || 0).toLocaleString('nl-NL', { minimumFractionDigits: 2 })} excl. BTW)
+                (€ {(Number(finalOneOff) || 0).toLocaleString('nl-BE', MONEY)} excl. BTW)
               </div>
             </div>
 
@@ -619,7 +620,7 @@ export const BuilderView: React.FC<BuilderViewProps> = ({
                     Jaarlijkse Service (SLA/Licenties)
                   </span>
                   <span className="text-sm font-semibold text-ink tabular-nums">
-                    € {(Number(yearlySubtotal) || 0).toLocaleString('nl-NL', { minimumFractionDigits: 2 })} / jaar
+                    € {(Number(yearlySubtotal) || 0).toLocaleString('nl-BE', MONEY)} / jaar
                   </span>
                 </div>
                 <span className="text-xs text-ink-muted font-semibold">excl. BTW</span>
@@ -632,7 +633,7 @@ export const BuilderView: React.FC<BuilderViewProps> = ({
                     Maandelijkse Service (SLA)
                   </span>
                   <span className="text-sm font-semibold text-ink tabular-nums">
-                    € {(Number(monthlySubtotal) || 0).toLocaleString('nl-NL', { minimumFractionDigits: 2 })} / mnd
+                    € {(Number(monthlySubtotal) || 0).toLocaleString('nl-BE', MONEY)} / mnd
                   </span>
                 </div>
                 <span className="text-xs text-ink-muted font-semibold">excl. BTW</span>

@@ -107,12 +107,15 @@ export const Settings = ({ viewMode = 'agency' }: { viewMode?: 'agency' | 'clien
         const metaName = session.user.user_metadata?.full_name || session.user.user_metadata?.name;
         if (metaName) setProfileName(metaName);
         if (session.user.user_metadata?.phone) setProfilePhone(session.user.user_metadata.phone);
-        else if (session.user.email) {
+        if (!metaName && session.user.email) {
           const emailName = session.user.email.split('@')[0];
           setProfileName(emailName.charAt(0).toUpperCase() + emailName.slice(1));
         }
       }
     });
+
+    // De instellingen van Studio Graaf zijn er niet voor klanten
+    if (viewMode === 'client') return;
 
     fetch('/api/settings')
       .then(res => res.json())
@@ -198,7 +201,7 @@ export const Settings = ({ viewMode = 'agency' }: { viewMode?: 'agency' | 'clien
         setConfirmPassword('');
       }
 
-      await fetch('/api/settings', {
+      if (viewMode === 'agency') await fetch('/api/settings', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ 
@@ -222,7 +225,7 @@ export const Settings = ({ viewMode = 'agency' }: { viewMode?: 'agency' | 'clien
       <div className="flex items-end justify-between">
         <div>
           <h1 className="text-2xl font-semibold text-ink mb-2">Instellingen</h1>
-          <p className="text-ink-muted text-sm">Beheer uw accountvoorkeuren en applicatie-instellingen.</p>
+          <p className="text-ink-muted text-sm">{viewMode === 'client' ? 'Uw gegevens en wachtwoord.' : 'Beheer uw accountvoorkeuren en applicatie-instellingen.'}</p>
         </div>
         <div className="flex gap-3">
           {showSuccess && (
@@ -248,7 +251,7 @@ export const Settings = ({ viewMode = 'agency' }: { viewMode?: 'agency' | 'clien
       <div className="grid grid-cols-1 md:grid-cols-[240px_1fr] gap-6">
         {/* Sidebar Nav */}
         <aside className="space-y-1">
-          {SETTINGS_TABS.filter(t => viewMode === 'agency' || ['profile', 'notifications', 'security'].includes(t.id)).map((tab) => (
+          {SETTINGS_TABS.filter(t => viewMode === 'agency' || ['profile', 'security'].includes(t.id)).map((tab) => (
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
@@ -507,7 +510,7 @@ export const Settings = ({ viewMode = 'agency' }: { viewMode?: 'agency' | 'clien
                           const newPhases = (timelineTemplates[activeTimelineTab as keyof typeof timelineTemplates] || []).filter((_, i) => i !== index);
                           setTimelineTemplates(prev => ({ ...prev, [activeTimelineTab]: newPhases.map((p, i) => ({ ...p, phaseNumber: i + 1 })) }));
                         }}
-                        className="absolute top-2 right-2 p-1.5 bg-white text-danger rounded-control border border-line opacity-0 group-hover:opacity-100 hover:bg-danger-soft transition-colors"
+                        className="absolute top-2 right-2 p-1.5 bg-white text-danger rounded-control border border-line md:opacity-0 md:group-hover:opacity-100 hover:bg-danger-soft transition-colors"
                       >
                         <Trash2 size={14} />
                       </button>

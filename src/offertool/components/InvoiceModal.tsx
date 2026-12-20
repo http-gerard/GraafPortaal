@@ -1,3 +1,4 @@
+import { MONEY } from '../utils/format';
 import React, { useState } from 'react';
 import { 
   Receipt, 
@@ -209,7 +210,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
                 <div className="text-left sm:text-right">
                   <span className="text-xs font-semibold text-ink-muted block">Totale Offertebedrag:</span>
                   <span className="font-semibold text-sm text-white tabular-nums">
-                    € {(Number(finalOneOffExcl) || 0).toLocaleString('nl-NL', { minimumFractionDigits: 2 })} excl.
+                    € {(Number(finalOneOffExcl) || 0).toLocaleString('nl-BE', MONEY)} excl.
                   </span>
                 </div>
               </div>
@@ -307,23 +308,23 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
 
                 <div className="space-y-2 text-xs">
                   <div className="flex justify-between text-white/80">
-                    <span>Voorschotbedrag ({depositPercentage}% van € {(Number(finalOneOffExcl) || 0).toFixed(2)}):</span>
+                    <span>Voorschotbedrag ({depositPercentage}% van € {(Number(finalOneOffExcl) || 0).toLocaleString('nl-BE', MONEY)}):</span>
                     <span className="tabular-nums font-semibold text-white">
-                      € {(Number(invoiceAmountExcl) || 0).toLocaleString('nl-NL', { minimumFractionDigits: 2 })}
+                      € {(Number(invoiceAmountExcl) || 0).toLocaleString('nl-BE', MONEY)}
                     </span>
                   </div>
 
                   <div className="flex justify-between text-white/65">
                     <span>BTW ({quote.vatRate || 21}%):</span>
                     <span className="tabular-nums text-white/80">
-                      € {(Number(invoiceVatAmount) || 0).toLocaleString('nl-NL', { minimumFractionDigits: 2 })}
+                      € {(Number(invoiceVatAmount) || 0).toLocaleString('nl-BE', MONEY)}
                     </span>
                   </div>
 
                   <div className="pt-2 border-t border-white/15 flex justify-between items-baseline">
                     <span className="text-xs font-semibold text-white">Totaal Factuur incl. BTW:</span>
                     <span className="text-base font-semibold text-accent tabular-nums">
-                      € {(Number(invoiceTotalIncl) || 0).toLocaleString('nl-NL', { minimumFractionDigits: 2 })}
+                      € {(Number(invoiceTotalIncl) || 0).toLocaleString('nl-BE', MONEY)}
                     </span>
                   </div>
 
@@ -354,7 +355,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
 
                         <div className="flex items-center gap-3">
                           <span className="tabular-nums font-semibold text-ink">
-                            € {(Number(inv.amountInclVat) || 0).toLocaleString('nl-NL', { minimumFractionDigits: 2 })}
+                            € {(Number(inv.amountInclVat) || 0).toLocaleString('nl-BE', MONEY)}
                           </span>
                           <button
                             onClick={() => handleDownloadUbl(inv)}
@@ -396,7 +397,7 @@ export const InvoiceModal: React.FC<InvoiceModalProps> = ({
                 </div>
                 <div className="flex justify-between">
                   <span className="text-ink-muted">Bedrag incl. BTW:</span>
-                  <span className="tabular-nums font-semibold text-ink">€ {successInvoice.amountInclVat.toFixed(2)}</span>
+                  <span className="tabular-nums font-semibold text-ink">€ {successInvoice.amountInclVat.toLocaleString('nl-BE', MONEY)}</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-ink-muted">Gestructureerde Mededeling:</span>

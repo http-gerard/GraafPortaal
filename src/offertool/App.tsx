@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { QuoteData, ClientInfo, DigitalSignature, QuoteInvoice } from './types';
 import { supabase } from '../lib/supabase';
+import { DEFAULT_SIGNATURES } from '../lib/emailTemplate';
 import { INITIAL_QUOTES_LIST } from './data/mockQuotes';
 import { DEFAULT_CATEGORIES, DEFAULT_SERVICES, DEFAULT_TIMELINE_PHASES } from './data/defaultCatalog';
 import { Header } from './components/Header';
@@ -20,6 +21,7 @@ import { StartProjectPanel } from './components/StartProjectPanel';
 import { SkillPresentationStudio } from './components/SkillPresentationStudio';
 import { generatePdfDocument } from './services/pdfService';
 import { generatePowerPointPresentation } from './services/pptxService';
+import { nextQuoteNumber, oneOffTotal, withoutPlaceholderContact } from './utils/quote';
 import { syncQuoteToPortal } from './services/telemetryService';
 
 function generateUUID() {
@@ -59,10 +61,15 @@ export default function App({ openQuoteId, onQuoteOpened }: AppProps) {
       const { data, error } = await supabase.from('quotes').select('*');
       if (data && data.length > 0) {
         // De kolom digital_signature is de bron: full_data kan een oudere versie zijn
-        setQuotes(data.filter(q => q.full_data).map(q =>
+        const loaded = data.filter(q => q.full_data).map(q => withoutPlaceholderContact(
           q.digital_signature ? { ...q.full_data, status: 'akkoord', digitalSignature: q.digital_signature } : q.full_data
         ));
-        if (!currentQuoteId && data[0]?.full_data) setCurrentQuoteId(data[0].full_data.id);
+        // Nieuwste eerst
+        loaded.sort((a, b) =>
+          (b.createdAt || '').localeCompare(a.createdAt || '') || (b.quoteNumber || '').localeCompare(a.quoteNumber || '')
+        );
+        setQuotes(loaded);
+        if (!currentQuoteId && loaded[0]) setCurrentQuoteId(loaded[0].id);
       } else {
         // If DB is empty, optionally keep mock data, but let's just leave it empty
         setQuotes([]);
@@ -118,7 +125,7 @@ export default function App({ openQuoteId, onQuoteOpened }: AppProps) {
               for (const serverQuote of data.quotes) {
                 const idx = newQuotes.findIndex(q => q.id === serverQuote.id);
                 if (idx !== -1 && !newQuotes[idx].digitalSignature) {
-                  newQuotes[idx] = serverQuote;
+                  newQuotes[idx] = withoutPlaceholderContact(serverQuote);
                   changed = true;
                 }
               }
@@ -157,9 +164,7 @@ export default function App({ openQuoteId, onQuoteOpened }: AppProps) {
 
     const syncQuoteToDB = async (q: QuoteData) => {
     try {
-      const subtotal = q.items?.filter(i => i.selected).reduce((sum, item) => sum + ((Number(item.price) || 0) * (Number(item.quantity) || 1)), 0) || 0;
-      const discount = q.overallDiscountType === 'percentage' ? subtotal * ((Number(q.overallDiscountValue) || 0) / 100) : (Number(q.overallDiscountValue) || 0);
-      const totalAmount = Math.max(0, subtotal - discount);
+      const totalAmount = oneOffTotal(q);
       const { data: existing, error: readError } = await supabase
         .from('quotes')
         .select('id, digital_signature, analytics:full_data->analytics')
@@ -222,8 +227,14 @@ export default function App({ openQuoteId, onQuoteOpened }: AppProps) {
     onQuoteOpened?.();
   }, [openQuoteId, isLoaded]);
 
-  const handleCreateQuote = (title: string, client: ClientInfo) => {
-    const newQuoteNumber = `SG-2026-${String(quotes.length + 84).padStart(3, '0')}`;
+  // Uit de database en niet uit deze lijst: een collega kan intussen ook een offerte gemaakt hebben
+  const getNextQuoteNumber = async () => {
+    const { data } = await supabase.from('quotes').select('quote_number');
+    return nextQuoteNumber([...(data || []).map(q => q.quote_number), ...quotes.map(q => q.quoteNumber)]);
+  };
+
+  const handleCreateQuote = async (title: string, client: ClientInfo) => {
+    const newQuoteNumber = await getNextQuoteNumber();
     const newId = generateUUID();
 
     const newQuote: QuoteData = {
@@ -238,7 +249,7 @@ export default function App({ openQuoteId, onQuoteOpened }: AppProps) {
       salesRepresentative: {
         name: 'Warre Geerts',
         email: 'warre@studio-graaf.be',
-        phone: '+32 400 00 00 00',
+        phone: DEFAULT_SIGNATURES[1].phone,
         role: 'Co-Founder'
       },
       client,
@@ -257,7 +268,8 @@ export default function App({ openQuoteId, onQuoteOpened }: AppProps) {
     setActiveTab('builder');
   };
 
-  const handleApplyAiQuote = (generatedQuote: QuoteData) => {
+  const handleApplyAiQuote = async (proposal: QuoteData) => {
+    const generatedQuote = withoutPlaceholderContact({ ...proposal, quoteNumber: await getNextQuoteNumber() });
     setQuotes(prev => [generatedQuote, ...prev]);
     syncQuoteToDB(generatedQuote);
     setCurrentQuoteId(generatedQuote.id);
@@ -265,7 +277,7 @@ export default function App({ openQuoteId, onQuoteOpened }: AppProps) {
     showToast(`AI Offerte voor "${generatedQuote.client.companyName}" succesvol klaargezet!`);
   };
 
-  const handleDuplicateQuote = (id: string) => {
+  const handleDuplicateQuote = async (id: string) => {
     const source = quotes.find(q => q.id === id);
     if (!source) return;
 
@@ -278,6 +290,8 @@ export default function App({ openQuoteId, onQuoteOpened }: AppProps) {
       launchedProjectId: _project,
       launchedClientId: _client,
       launchedAt: _launched,
+      sentAt: _sentAt,
+      sentTo: _sentTo,
       ...copy
     } = source as any;
     const newQuote: QuoteData = {
@@ -285,7 +299,7 @@ export default function App({ openQuoteId, onQuoteOpened }: AppProps) {
       status: 'concept',
       generalTermsAccepted: false,
       id: newId,
-      quoteNumber: `${source.quoteNumber}-KOP`,
+      quoteNumber: await getNextQuoteNumber(),
       projectName: `${source.projectName} (Kopie)`,
       createdAt: new Date().toISOString().split('T')[0],
       validUntil: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0]
@@ -297,9 +311,14 @@ export default function App({ openQuoteId, onQuoteOpened }: AppProps) {
     showToast(`Offerte gedupliceerd als ${newQuote.quoteNumber}`);
   };
 
-  const handleDeleteQuote = (id: string) => {
-    supabase.from('quotes').delete().eq('id', id).then(res => { if (res.error) console.error(res.error) });
-    
+  const handleDeleteQuote = async (id: string) => {
+    const { error } = await supabase.from('quotes').delete().eq('id', id);
+    if (error) {
+      console.error(error);
+      showToast('Verwijderen is mislukt. Probeer het opnieuw.');
+      return;
+    }
+
     if (quotes.length <= 1) {
       handleCreateQuote('Nieuwe blanco offerte', { companyName: 'Bedrijf BV' } as any);
       setQuotes(prev => prev.filter(q => q.id !== id));
@@ -424,7 +443,7 @@ export default function App({ openQuoteId, onQuoteOpened }: AppProps) {
         .then(r => r.ok ? r.json() : null)
         .then(data => {
           if (data && data.quote) {
-            setFetchedQuote(data.quote);
+            setFetchedQuote(withoutPlaceholderContact(data.quote));
           } else {
             setProspectQuoteNotFound(true);
           }
@@ -504,6 +523,12 @@ export default function App({ openQuoteId, onQuoteOpened }: AppProps) {
         onClose={() => setIsEmailModalOpen(false)} 
         quote={currentQuote} 
         onShowToast={showToast}
+        onSent={(to) => handleUpdateQuote({
+          ...currentQuote,
+          status: currentQuote.status === 'akkoord' ? 'akkoord' : 'verzonden',
+          sentAt: new Date().toISOString(),
+          sentTo: to
+        })}
       />
 
       {activeTab !== 'dashboard' && (

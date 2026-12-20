@@ -1,6 +1,7 @@
 import { openTeamleaderAuth } from '../../lib/apiAuth';
 import React, { useState, useEffect } from 'react';
 import { ClientInfo } from '../types';
+import { splitAddress } from '../utils/quote';
 import { supabase } from '../../lib/supabase';
 import { 
   Building2, 
@@ -94,8 +95,16 @@ export const ClientTeamleaderModal: React.FC<ClientTeamleaderModalProps> = ({
 
   const fetchDbClients = async () => {
     try {
-      const { data } = await supabase.from('clients').select('*').order('name');
-      if (data) setDbClients(data);
+      const [{ data }, { data: people }] = await Promise.all([
+        supabase.from('clients').select('*').order('name'),
+        supabase.from('client_contacts').select('id, client_id, name, email, phone, role').order('created_at'),
+      ]);
+      if (data) {
+        setDbClients(data.map(c => {
+          const own = (people || []).filter(p => p.client_id === c.id);
+          return { ...c, contactPerson: own.find(p => p.id === c.contact_person_id) || own.find(p => p.email) || own[0] };
+        }));
+      }
     } catch (e) {
       console.error('Fout bij ophalen database klanten:', e);
     }
@@ -182,15 +191,12 @@ export const ClientTeamleaderModal: React.FC<ClientTeamleaderModalProps> = ({
   const handleSelectDbClient = (dbClient: any) => {
     const updatedClient: ClientInfo = {
       companyName: dbClient.name || '',
-      contactPerson: dbClient.contactPerson?.name || 'Beste klant',
+      contactPerson: dbClient.contactPerson?.name || '',
       jobTitle: dbClient.contactPerson?.role || '',
       email: dbClient.contactPerson?.email || '',
       phone: dbClient.contactPerson?.phone || '',
       vatNumber: dbClient.vat_number || '',
-      address: dbClient.address || '',
-      postalCode: '',
-      city: '',
-      country: 'België',
+      ...splitAddress(dbClient.address),
       teamleaderId: dbClient.id
     };
 
@@ -202,7 +208,7 @@ export const ClientTeamleaderModal: React.FC<ClientTeamleaderModalProps> = ({
 
     const contactName = contact 
       ? `${contact.first_name || ''} ${contact.last_name || ''}`.trim() 
-      : 'Beste klant';
+      : '';
 
     const contactEmail = (contact && contact.emails && contact.emails.length > 0 && contact.emails[0].email) ||
       (selectedCompany.emails && selectedCompany.emails.length > 0 && selectedCompany.emails[0].email) || '';
@@ -235,7 +241,7 @@ export const ClientTeamleaderModal: React.FC<ClientTeamleaderModalProps> = ({
 
     const updatedClient: ClientInfo = {
       companyName: manualForm.companyName.trim(),
-      contactPerson: manualForm.contactPerson.trim() || 'Beste klant',
+      contactPerson: manualForm.contactPerson.trim(),
       jobTitle: manualForm.jobTitle.trim(),
       email: manualForm.email.trim(),
       phone: manualForm.phone.trim(),

@@ -53,7 +53,7 @@ export const DatabaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         supabase.from('tickets').select('*'),
         supabase.from('meetings').select('*'),
         supabase.from('invoices').select('*'),
-        supabase.from('client_contacts').select('*'),
+        supabase.from('client_contacts').select('*').order('created_at'),
         fetchPortalState().then(s => s.taskClients || {}).catch((): Record<string, string> => ({}))
       ]);
 

@@ -1,3 +1,4 @@
+import { formatDay, MONEY } from '../utils/format';
 import React, { useState } from 'react';
 import { QuoteData, ServiceItem, BillingType } from '../types';
 import { BrandLogo } from './BrandLogo';
@@ -278,15 +279,17 @@ export const QuotePreview: React.FC<QuotePreviewProps> = ({
             ) : (
               <>
                 <h3 className="text-base font-semibold text-ink">{quote.client.companyName}</h3>
-                <p className="text-ink font-medium">
-                  T.a.v. {quote.client.contactPerson} {quote.client.jobTitle ? `(${quote.client.jobTitle})` : ''}
-                </p>
+                {quote.client.contactPerson && (
+                  <p className="text-ink font-medium">
+                    T.a.v. {quote.client.contactPerson} {quote.client.jobTitle ? `(${quote.client.jobTitle})` : ''}
+                  </p>
+                )}
                 <p className="text-ink-muted">{quote.client.address}</p>
                 <p className="text-ink-muted">
-                  {quote.client.postalCode} {quote.client.city}, {quote.client.country}
+                  {[`${quote.client.postalCode || ''} ${quote.client.city || ''}`.trim(), quote.client.country].filter(Boolean).join(', ')}
                 </p>
                 <p className="tabular-nums text-ink-muted pt-1">
-                  BTW: {quote.client.vatNumber || 'Niet gespecificeerd'} • {quote.client.email}
+                  {[quote.client.vatNumber && `BTW: ${quote.client.vatNumber}`, quote.client.email].filter(Boolean).join(' • ')}
                 </p>
               </>
             )}
@@ -321,7 +324,7 @@ export const QuotePreview: React.FC<QuotePreviewProps> = ({
                     className={`${inputCls} w-full font-semibold mt-0.5`}
                   />
                 ) : (
-                  <span className="font-semibold text-ink">{quote.createdAt}</span>
+                  <span className="font-semibold text-ink">{formatDay(quote.createdAt)}</span>
                 )}
               </div>
               <div>
@@ -334,7 +337,7 @@ export const QuotePreview: React.FC<QuotePreviewProps> = ({
                     className={`${inputCls} w-full font-semibold mt-0.5`}
                   />
                 ) : (
-                  <span className="font-semibold text-ink">{quote.validUntil}</span>
+                  <span className="font-semibold text-ink">{formatDay(quote.validUntil)}</span>
                 )}
               </div>
               <div>
@@ -537,12 +540,12 @@ export const QuotePreview: React.FC<QuotePreviewProps> = ({
                                   className={`${inputCls} w-24 text-right tabular-nums font-semibold`}
                                 />
                               ) : (
-                                <>€ {itemPrice.toLocaleString('nl-NL', { minimumFractionDigits: 2 })}</>
+                                <>€ {itemPrice.toLocaleString('nl-BE', MONEY)}</>
                               )}
                             </td>
 
                             <td className="py-3 px-3 text-right font-semibold text-ink align-top tabular-nums whitespace-nowrap">
-                              € {lineTotal.toLocaleString('nl-NL', { minimumFractionDigits: 2 })}
+                              € {lineTotal.toLocaleString('nl-BE', MONEY)}
                               {item.billingType === 'monthly' ? ' / mnd' : item.billingType === 'yearly' ? ' / jr' : ''}
                             </td>
 
@@ -595,7 +598,7 @@ export const QuotePreview: React.FC<QuotePreviewProps> = ({
                   Jaarlijkse Service (SLA / Licenties):
                 </span>
                 <p className="text-ink leading-relaxed font-medium">
-                  Het jaarlijkse bedrag van <strong>€ {yearlySubtotal.toFixed(2)} excl. BTW</strong> start na oplevering.
+                  Het jaarlijkse bedrag van <strong>€ {yearlySubtotal.toLocaleString('nl-BE', MONEY)} excl. BTW</strong> start na oplevering.
                 </p>
               </div>
             )}
@@ -606,7 +609,7 @@ export const QuotePreview: React.FC<QuotePreviewProps> = ({
                   Maandelijks Hosting & Onderhoudscontract:
                 </span>
                 <p className="text-ink leading-relaxed font-medium">
-                  Het maandelijkse SLA bedrag van <strong>€ {monthlySubtotal.toFixed(2)} excl. BTW</strong> start na oplevering en acceptatie van het hoofdproject.
+                  Het maandelijkse SLA bedrag van <strong>€ {monthlySubtotal.toLocaleString('nl-BE', MONEY)} excl. BTW</strong> start na oplevering en acceptatie van het hoofdproject.
                 </p>
               </div>
             )}
@@ -622,7 +625,7 @@ export const QuotePreview: React.FC<QuotePreviewProps> = ({
               <div className="flex justify-between text-white/80">
                 <span>Subtotaal Eenmalig:</span>
                 <span className="tabular-nums font-semibold text-white">
-                  € {oneOffSubtotal.toLocaleString('nl-NL', { minimumFractionDigits: 2 })}
+                  € {oneOffSubtotal.toLocaleString('nl-BE', MONEY)}
                 </span>
               </div>
 
@@ -654,7 +657,7 @@ export const QuotePreview: React.FC<QuotePreviewProps> = ({
                       Korting ({quote.overallDiscountType === 'percentage' ? `${discountVal}%` : `€ ${discountVal}`}):
                     </span>
                     <span className="tabular-nums font-semibold">
-                      - € {discountAmount.toLocaleString('nl-NL', { minimumFractionDigits: 2 })}
+                      - € {discountAmount.toLocaleString('nl-BE', MONEY)}
                     </span>
                   </div>
                 )
@@ -678,7 +681,7 @@ export const QuotePreview: React.FC<QuotePreviewProps> = ({
                   <>
                     <span>BTW ({vatRate}%):</span>
                     <span className="tabular-nums text-white/80">
-                      € {vatAmount.toLocaleString('nl-NL', { minimumFractionDigits: 2 })}
+                      € {vatAmount.toLocaleString('nl-BE', MONEY)}
                     </span>
                   </>
                 )}
@@ -688,11 +691,11 @@ export const QuotePreview: React.FC<QuotePreviewProps> = ({
                 <div className="flex justify-between items-baseline">
                   <span className="text-xs font-semibold text-white">Totaal Eenmalig (incl. BTW):</span>
                   <span className="text-2xl font-semibold text-accent tabular-nums">
-                    € {totalInclVat.toLocaleString('nl-NL', { minimumFractionDigits: 2 })}
+                    € {totalInclVat.toLocaleString('nl-BE', MONEY)}
                   </span>
                 </div>
                 <span className="text-xs text-white/65 block text-right">
-                  (€ {finalOneOff.toLocaleString('nl-NL', { minimumFractionDigits: 2 })} excl. BTW)
+                  (€ {finalOneOff.toLocaleString('nl-BE', MONEY)} excl. BTW)
                 </span>
               </div>
 
@@ -700,7 +703,7 @@ export const QuotePreview: React.FC<QuotePreviewProps> = ({
                 <div className="pt-3 border-t border-white/15 flex justify-between items-center text-accent">
                   <span className="text-xs font-semibold text-white">Doorlopend / Maand:</span>
                   <span className="text-sm font-semibold tabular-nums">
-                    € {monthlySubtotal.toLocaleString('nl-NL', { minimumFractionDigits: 2 })} / mnd
+                    € {monthlySubtotal.toLocaleString('nl-BE', MONEY)} / mnd
                   </span>
                 </div>
               )}
@@ -709,7 +712,7 @@ export const QuotePreview: React.FC<QuotePreviewProps> = ({
                 <div className="pt-2 flex justify-between items-center text-accent">
                   <span className="text-xs font-semibold text-white">Doorlopend / Jaar:</span>
                   <span className="text-sm font-semibold tabular-nums">
-                    € {yearlySubtotal.toLocaleString('nl-NL', { minimumFractionDigits: 2 })} / jr
+                    € {yearlySubtotal.toLocaleString('nl-BE', MONEY)} / jr
                   </span>
                 </div>
               )}
@@ -740,7 +743,7 @@ export const QuotePreview: React.FC<QuotePreviewProps> = ({
                   Naam: <span className="font-normal text-ink-muted">{repName}</span>
                 </p>
                 <p className="font-semibold">
-                  Datum: <span className="font-normal text-ink-muted">{quote.createdAt}</span>
+                  Datum: <span className="font-normal text-ink-muted">{formatDay(quote.createdAt)}</span>
                 </p>
               </div>
 
@@ -826,7 +829,7 @@ export const QuotePreview: React.FC<QuotePreviewProps> = ({
                     <div className="text-ink-muted text-xs">
                       Handtekening:
                       <div className="h-14 mt-2 border-b border-ink/30 flex items-end pb-1 text-ink-subtle text-xs">
-                        (Handtekening {quote.client.contactPerson})
+                        (Handtekening {quote.client.contactPerson || quote.client.companyName})
                       </div>
                     </div>
                   </div>

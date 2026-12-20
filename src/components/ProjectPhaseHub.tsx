@@ -449,10 +449,10 @@ export const ProjectPhaseHub: React.FC<ProjectPhaseHubProps> = ({
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-line pb-4">
         <div>
           <span className="text-xs font-semibold text-ink">
-            Project Overzicht per Fase
+            {viewMode === 'client' ? 'Uw project per fase' : 'Project Overzicht per Fase'}
           </span>
           <h3 className="text-base font-semibold text-ink">
-            Fases, Aanpassingen & Billit Betaalstatus
+            {viewMode === 'client' ? 'Fases en aanpassingen' : 'Fases, Aanpassingen & Billit Betaalstatus'}
           </h3>
         </div>
 
@@ -482,7 +482,7 @@ export const ProjectPhaseHub: React.FC<ProjectPhaseHubProps> = ({
             )}
           </button>
 
-          <button
+          {viewMode === 'agency' && <button
             onClick={() => setSubTab('billit')}
             className={`flex items-center gap-1.5 px-3.5 min-h-11 py-1.5 sm:min-h-9 rounded-control text-sm font-medium transition-colors cursor-pointer ${
               subTab === 'billit' ? 'bg-selected text-ink' : 'text-ink-muted hover:text-ink'
@@ -490,7 +490,7 @@ export const ProjectPhaseHub: React.FC<ProjectPhaseHubProps> = ({
           >
             <Receipt size={14} className="text-ink" />
             <span>Billit Facturen ({projectBillitOrders.length})</span>
-          </button>
+          </button>}
         </div>
       </div>
 
@@ -620,7 +620,7 @@ export const ProjectPhaseHub: React.FC<ProjectPhaseHubProps> = ({
                             e.target.value = '';
                           }
                         }}
-                        className="rounded-control px-2.5 py-1 text-xs text-ink-muted cursor-pointer border border-line-strong bg-panel outline-none focus:border-ink focus:ring-2 focus:ring-ink/15"
+                        className="max-w-full min-w-0 rounded-control px-2.5 py-1 text-xs text-ink-muted cursor-pointer border border-line-strong bg-panel outline-none focus:border-ink focus:ring-2 focus:ring-ink/15"
                       >
                         <option value="">+ Bestaande projecttaak aan deze fase koppelen...</option>
                         {otherProjectTasks.map((ot) => (
@@ -634,7 +634,7 @@ export const ProjectPhaseHub: React.FC<ProjectPhaseHubProps> = ({
 
                   {phaseTasks.length === 0 ? (
                     <p className="text-xs text-ink-subtle">
-                      Nog geen taken in "{active.name}". Voeg er hieronder direct één toe of koppel een bestaande projecttaak.
+                      Nog geen taken in "{active.name}".{viewMode === 'agency' && ' Voeg er hieronder direct één toe of koppel een bestaande projecttaak.'}
                     </p>
                   ) : (
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">

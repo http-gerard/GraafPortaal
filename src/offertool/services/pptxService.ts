@@ -1,3 +1,4 @@
+import { formatDay, MONEY } from '../utils/format';
 import pptxgen from 'pptxgenjs';
 import { QuoteData } from '../types';
 import { STUDIO_GRAAF_LOGO_BASE64 } from '../assets/logoBase64';
@@ -220,8 +221,8 @@ export const generatePowerPointPresentation = async (quote: QuoteData): Promise<
 
   // Bottom 3 Info Cards
   const metaCards = [
-    { label: 'OPGESTELD VOOR', val: `${quote.client.companyName}\nT.a.v. ${quote.client.contactPerson}` },
-    { label: 'DATUM & GELDIGHEID', val: `${quote.createdAt}\nGeldig t/m ${quote.validUntil}` },
+    { label: 'OPGESTELD VOOR', val: [quote.client.companyName, quote.client.contactPerson && `T.a.v. ${quote.client.contactPerson}`].filter(Boolean).join('\n') },
+    { label: 'DATUM & GELDIGHEID', val: `${formatDay(quote.createdAt)}\nGeldig t/m ${formatDay(quote.validUntil)}` },
     { label: 'STRATEGISCH ADVISEUR', val: `${quote.salesRepresentative.name}\n${quote.salesRepresentative.email}` }
   ];
 
@@ -614,7 +615,7 @@ export const generatePowerPointPresentation = async (quote: QuoteData): Promise<
     charSpacing: 1
   });
 
-  investSlide.addText(`€ ${(Number(finalOneOff) || 0).toLocaleString('nl-NL', { minimumFractionDigits: 2 })}`, {
+  investSlide.addText(`€ ${(Number(finalOneOff) || 0).toLocaleString('nl-BE', MONEY)}`, {
     x: 1.1,
     y: 2.1,
     w: 5.0,
@@ -638,7 +639,7 @@ export const generatePowerPointPresentation = async (quote: QuoteData): Promise<
 
   let investDetailsY = 2.85;
   if ((quote.overallDiscountValue || 0) > 0) {
-    investSlide.addText(`Inclusief ${quote.overallDiscountValue}% projectkorting (-€ ${(Number(discountAmount) || 0).toFixed(2)})`, {
+    investSlide.addText(`Inclusief ${quote.overallDiscountValue}% projectkorting (-€ ${(Number(discountAmount) || 0).toLocaleString('nl-BE', MONEY)})`, {
       x: 1.1,
       y: investDetailsY,
       w: 5.0,
@@ -650,7 +651,7 @@ export const generatePowerPointPresentation = async (quote: QuoteData): Promise<
     investDetailsY += 0.28;
   }
 
-  investSlide.addText(`BTW (${quote.vatRate || 21}%): € ${(Number(vatAmount) || 0).toLocaleString('nl-NL', { minimumFractionDigits: 2 })}`, {
+  investSlide.addText(`BTW (${quote.vatRate || 21}%): € ${(Number(vatAmount) || 0).toLocaleString('nl-BE', MONEY)}`, {
     x: 1.1,
     y: investDetailsY,
     w: 5.0,
@@ -660,7 +661,7 @@ export const generatePowerPointPresentation = async (quote: QuoteData): Promise<
   });
   investDetailsY += 0.28;
 
-  investSlide.addText(`Totaal incl. BTW: € ${(Number(totalInclVat) || 0).toLocaleString('nl-NL', { minimumFractionDigits: 2 })}`, {
+  investSlide.addText(`Totaal incl. BTW: € ${(Number(totalInclVat) || 0).toLocaleString('nl-BE', MONEY)}`, {
     x: 1.1,
     y: investDetailsY,
     w: 5.0,
@@ -742,7 +743,7 @@ export const generatePowerPointPresentation = async (quote: QuoteData): Promise<
     charSpacing: 1
   });
 
-  investSlide.addText(`€ ${(Number(monthlySubtotal) || 0).toLocaleString('nl-NL', { minimumFractionDigits: 2 })}`, {
+  investSlide.addText(`€ ${(Number(monthlySubtotal) || 0).toLocaleString('nl-BE', MONEY)}`, {
     x: 7.05,
     y: 2.1,
     w: 3.5,

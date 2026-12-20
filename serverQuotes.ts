@@ -2,7 +2,8 @@ import crypto from "crypto";
 import express, { type Express } from "express";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { isUuid } from "./serverAuth";
-import { internalMail, sendInternalNotification, WARRE } from "./serverMail";
+import { oneOffTotal } from "./src/offertool/utils/quote";
+import { internalMail, PORTAL_URL, sendClientMail, sendInternalNotification, WARRE } from "./serverMail";
 
 /**
  * Offertes opslaan en ondertekenen.
@@ -57,6 +58,43 @@ function cleanSignature(input: any) {
   };
 }
 
+const euro = (amount: number) =>
+  `€ ${amount.toLocaleString("nl-BE", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+/** Bevestiging voor wie tekende. Lukt het, dan staat dat ook bij de handtekening. */
+async function confirmToSigner(supabase: SupabaseClient, quoteId: string, quote: any) {
+  const signature = quote.digitalSignature;
+  const signedAt = new Date(signature.signedAt).toLocaleString("nl-BE", { timeZone: "Europe/Brussels", dateStyle: "long", timeStyle: "short" });
+  const monthly = (quote.items || [])
+    .filter((i: any) => i.selected && i.billingType === "monthly")
+    .reduce((sum: number, i: any) => sum + (Number(i.price) || 0) * (Number(i.quantity) || 1), 0);
+  const oneOff = oneOffTotal(quote);
+  const details = [
+    `Offerte: ${[quote.quoteNumber, quote.projectName].filter(Boolean).join(" – ")}`,
+    oneOff > 0 && `Eenmalig: ${euro(oneOff)} excl. btw`,
+    monthly > 0 && `Maandelijks: ${euro(monthly)} excl. btw`,
+    `Ondertekend door: ${signature.signedBy}`,
+    `Tijdstip: ${signedAt}`,
+  ].filter(Boolean);
+  await sendClientMail(
+    signature.email,
+    `Bevestiging: offerte ${quote.quoteNumber || ""} is ondertekend`.replace("  ", " "),
+    `Beste ${signature.signedBy},\n\nBedankt voor je vertrouwen. We hebben je handtekening goed ontvangen.\n\n${details.join("\n")}\n\nJe kunt de ondertekende offerte altijd opnieuw bekijken en downloaden:\n${PORTAL_URL}/?quoteId=${quoteId}&view=client\n\nWe nemen snel contact met je op om te starten. Vragen? Antwoord gerust op deze mail.\n\nMet vriendelijke groet,`,
+    "Bekijk de offerte",
+    { eyebrow: "Bevestiging", title: "Je offerte is ondertekend" }
+  );
+  await withQuoteLock(quoteId, async () => {
+    const current = await readQuote(supabase, quoteId);
+    if (!current?.digitalSignature) return;
+    const confirmed = { ...current.digitalSignature, confirmationSentToClient: true };
+    const { error } = await supabase
+      .from("quotes")
+      .update({ digital_signature: confirmed, full_data: { ...current, digitalSignature: confirmed } })
+      .eq("id", quoteId);
+    if (error) throw error;
+  });
+}
+
 interface Options {
   supabase: SupabaseClient | null;
   onSigned: (quote: any) => Promise<unknown>;
@@ -107,6 +145,7 @@ export function registerQuoteRoutes(app: Express, { supabase, onSigned, convertT
       res.json({ success: true, signature });
 
       const { quote } = result;
+      confirmToSigner(supabase, quoteId, quote).catch((e) => console.error("[Offerte] Bevestiging aan de klant mislukt:", e));
       onSigned(quote).catch((e) => console.error("[Offerte] Vervolgstap na ondertekening mislukt:", e));
       sendInternalNotification(
         `Offerte getekend: ${quote.client?.companyName || signature.signedBy} (${quote.quoteNumber || "zonder nummer"})`,

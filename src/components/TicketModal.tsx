@@ -167,8 +167,8 @@ export const TicketModal = ({
         type,
         priority: ticket?.priority || 'Gemiddeld',
         status,
-        updatedAt: new Date().toLocaleDateString('nl-BE'),
-        createdAt: ticket?.createdAt || new Date().toLocaleDateString('nl-BE'),
+        updatedAt: new Date().toISOString(),
+        createdAt: ticket?.createdAt || new Date().toISOString(),
       });
       onClose();
     } catch (err) {

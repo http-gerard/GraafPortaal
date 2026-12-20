@@ -1,3 +1,4 @@
+import { formatDay, MONEY } from '../utils/format';
 import React, { useState, useEffect } from 'react';
 import { QuoteData } from '../types';
 import { BillitOrder, fetchBillitOrders } from '../../lib/portalApi';
@@ -224,6 +225,12 @@ export const QuotesOverview: React.FC<QuotesOverviewProps> = ({
                           </span>
                         )}
 
+                        {!isSigned && q.status === 'verzonden' && (
+                          <span className="text-xs font-semibold bg-info-soft text-info px-2 py-0.5 rounded-md">
+                            Verzonden
+                          </span>
+                        )}
+
                         {invoiceCount > 0 && (
                           <span className="text-xs font-semibold bg-info-soft text-info px-2 py-0.5 rounded-md border border-info/25">
                             {invoiceCount}x Factuur
@@ -247,7 +254,7 @@ export const QuotesOverview: React.FC<QuotesOverviewProps> = ({
                                   ? 'bg-info-soft text-info border-info/25'
                                   : 'bg-hover text-ink-muted border-line'
                               }`}
-                              title={`Billit #${latest.orderNumber} (${latest.counterPartyName}) — €${latest.totalIncl.toFixed(2)} incl. btw`}
+                              title={`Billit #${latest.orderNumber} (${latest.counterPartyName}) — €${latest.totalIncl.toLocaleString('nl-BE', MONEY)} incl. btw`}
                             >
                               <Receipt className="w-3 h-3" />
                               {latest.paid
@@ -277,7 +284,7 @@ export const QuotesOverview: React.FC<QuotesOverviewProps> = ({
                         <span>•</span>
                         <span className="flex items-center gap-1">
                           <Calendar className="w-3.5 h-3.5 text-ink-muted" />
-                          {q.createdAt}
+                          {formatDay(q.createdAt)}
                         </span>
                         <span>•</span>
                         <span>{selectedServicesCount} diensten</span>
@@ -291,11 +298,11 @@ export const QuotesOverview: React.FC<QuotesOverviewProps> = ({
                     {/* Amount */}
                     <div className="text-left md:text-right">
                       <div className="text-sm font-semibold text-ink tabular-nums">
-                        € {(Number(finalOneOff) || 0).toLocaleString('nl-NL', { minimumFractionDigits: 0 })}
+                        € {(Number(finalOneOff) || 0).toLocaleString('nl-BE', MONEY)}
                       </div>
                       {monthlySubtotal > 0 && (
                         <div className="text-xs font-semibold text-ink bg-selected px-1.5 py-0.5 rounded-md mt-0.5">
-                          + € {(Number(monthlySubtotal) || 0).toLocaleString('nl-NL')}/mnd
+                          + € {(Number(monthlySubtotal) || 0).toLocaleString('nl-BE', MONEY)}/mnd
                         </div>
                       )}
                     </div>

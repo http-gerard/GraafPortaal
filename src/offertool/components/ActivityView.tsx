@@ -1,3 +1,4 @@
+import { formatDay, MONEY } from '../utils/format';
 import React, { useState, useEffect } from 'react';
 import { fetchLiveAnalytics } from '../services/telemetryService';
 import { formatSignedAt } from '../utils/signature';
@@ -20,19 +21,18 @@ export const ActivityView: React.FC<ActivityViewProps> = ({ quote }) => {
   if (quote.createdAt) {
     events.push({
       id: 'created',
-      timestamp: quote.createdAt,
+      timestamp: formatDay(quote.createdAt),
       action: 'Offerte aangemaakt',
       icon: <PenTool className="w-4 h-4" />,
       color: 'bg-hover text-ink-muted'
     });
   }
 
-  // Sent status mock
-  if (quote.status === 'verzonden' || quote.status === 'akkoord') {
+  if (quote.sentAt) {
     events.push({
       id: 'sent',
-      timestamp: 'Na aanmaak',
-      action: 'Offerte uitgestuurd naar klant',
+      timestamp: formatSignedAt(quote.sentAt),
+      action: quote.sentTo ? `Offerte gemaild naar ${quote.sentTo}` : 'Offerte gemaild naar de klant',
       icon: <Mail className="w-4 h-4" />,
       color: 'bg-info-soft text-info'
     });
@@ -57,9 +57,9 @@ export const ActivityView: React.FC<ActivityViewProps> = ({ quote }) => {
     quote.invoices.forEach(inv => {
       events.push({
         id: inv.id,
-        timestamp: inv.createdAt || 'Datum onbekend',
+        timestamp: formatDay(inv.createdAt) || 'Datum onbekend',
         action: `Factuur ${inv.invoiceNumber || 'Onbekend'} aangemaakt${inv.percentage ? ` (${inv.percentage}%)` : ''}`,
-        details: `Bedrag: €${(inv.amountInclVat || 0).toLocaleString('nl-NL', {minimumFractionDigits: 2})}`,
+        details: `Bedrag: €${(inv.amountInclVat || 0).toLocaleString('nl-BE', MONEY)}`,
         icon: <Receipt className="w-4 h-4" />,
         color: 'bg-warning-soft text-warning'
       });

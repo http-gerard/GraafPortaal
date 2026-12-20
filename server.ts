@@ -418,7 +418,7 @@ app.post("/api/quotes/:quoteId/launch-project", async (req, res) => {
             ...s,
             projectOneDriveFolders: {
               ...(s.projectOneDriveFolders || {}),
-              [projectId]: folder.id,
+              [projectId]: folder.path,
             },
           }));
           oneDriveCreated = true;
@@ -507,7 +507,13 @@ app.post("/api/analytics/track", async (req, res) => {
       current.lastSessionStartMs[sessionKey] = nowMs;
       current.totalViews += 1;
       if (current.totalViews === 1) {
-        sendInternalNotification('👀 Offerte Bekeken: ' + quoteId, 'Klant heeft zojuist voor het eerst de offerte ' + quoteId + ' geopend in het portaal.<br/><br/>Dit is een goed moment voor sales om stand-by te staan!');
+        sendInternalNotification(
+          `Offerte bekeken: ${quote.client?.companyName || "onbekende klant"} (${quote.quoteNumber || "zonder nummer"})`,
+          internalMail("Een klant heeft de offerte voor het eerst geopend", [
+            ["Offerte", `${quote.quoteNumber || ""} ${quote.projectName || ""}`.trim()],
+            ["Klant", quote.client?.companyName],
+          ])
+        );
       }
       const isNewDevice = !current.events.some(e => e.device === deviceInfo);
       if (isNewDevice) current.uniqueDevices = Math.max(1, current.uniqueDevices + 1);
@@ -618,7 +624,7 @@ app.get("/api/notifications", async (req, res) => {
           allEvents.push({
             id: ev.id,
             title: ev.action,
-            description: quoteName + ' • ' + ev.details,
+            description: [quoteName, quote.client?.companyName, ev.details].filter(Boolean).join(' • '),
             type,
             targetTab: 'offertes',
             unread: true,
@@ -3124,9 +3130,15 @@ async function ensureOneDriveFolderPath(
   return { id: parentId, path: fullPath, webUrl: lastWebUrl };
 }
 
+/** Zelf gekozen map. Vroeger werd hier soms de interne code van de map bewaard; dat is geen pad. */
+function customOneDrivePath(store: ReturnType<typeof readPortalStore>, projectId: string): string {
+  const value = (store.projectOneDriveFolders?.[projectId] || "").trim();
+  return /^[0-9A-Z]{30,}$/.test(value) ? "" : value;
+}
+
 function resolveProjectOneDriveSegments(projectId: string, clientName: string, projectName: string, rootFolder: string): string[] {
   const store = readPortalStore();
-  const customPath = (store.projectOneDriveFolders?.[projectId] || "").trim();
+  const customPath = customOneDrivePath(store, projectId);
   if (customPath) {
     return customPath.split("/").map((s) => s.trim()).filter(Boolean);
   }
@@ -3360,7 +3372,7 @@ app.get("/api/onedrive/project/:projectId/files", async (req, res) => {
       folderId: folder.id,
       folderPath: folder.path,
       folderWebUrl: folder.webUrl,
-      customPath: store.projectOneDriveFolders?.[projectId] || "",
+      customPath: customOneDrivePath(store, projectId),
       files,
     });
   } catch (err: any) {

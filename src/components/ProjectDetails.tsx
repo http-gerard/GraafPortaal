@@ -935,7 +935,7 @@ export const ProjectDetails = ({
               </div>
               <div>
                 <p className="text-sm font-semibold text-ink">Fase bijgewerkt</p>
-                <p className="text-xs text-ink-muted">De klant is automatisch op de hoogte gebracht.</p>
+                <p className="text-xs text-ink-muted">De klant ziet dit in het portaal. Er is geen mail verstuurd.</p>
               </div>
               <button 
                 onClick={() => setShowNotification(false)}

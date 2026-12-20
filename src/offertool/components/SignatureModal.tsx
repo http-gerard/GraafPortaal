@@ -1,3 +1,5 @@
+import { MONEY } from '../utils/format';
+import { oneOffTotal } from '../utils/quote';
 import React, { useState, useRef, useEffect } from 'react';
 import confetti from 'canvas-confetti';
 import { 
@@ -224,10 +226,7 @@ export const SignatureModal: React.FC<SignatureModalProps> = ({
                 <div className="text-right">
                   <span className="text-xs font-semibold text-ink-muted block">Investering:</span>
                   <span className="font-semibold text-ink tabular-nums">
-                    € {(quote.items || [])
-                      .filter(i => i.selected && i.billingType === 'one_off')
-                      .reduce((acc, c) => acc + ((Number(c.price) || 0) * (Number(c.quantity) || 1)), 0)
-                      .toLocaleString('nl-NL')} excl. BTW
+                    € {oneOffTotal(quote).toLocaleString('nl-BE', MONEY)} excl. BTW
                   </span>
                 </div>
               </div>

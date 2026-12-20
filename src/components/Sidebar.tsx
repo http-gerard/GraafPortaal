@@ -34,10 +34,11 @@ const useSessionUser = () => {
   return user;
 };
 
-const useNotifications = () => {
+const useNotifications = (enabled: boolean) => {
   const [notifications, setNotifications] = React.useState<any[]>([]);
 
   React.useEffect(() => {
+    if (!enabled) return;
     const load = () =>
       fetch('/api/notifications')
         .then(res => res.json())
@@ -48,7 +49,7 @@ const useNotifications = () => {
     load();
     const interval = setInterval(load, 10000);
     return () => clearInterval(interval);
-  }, []);
+  }, [enabled]);
 
   return notifications;
 };
@@ -87,7 +88,7 @@ export const Sidebar = ({ activeTab, setActiveTab, viewMode, onSearch }: Sidebar
   const navItems = viewMode === 'agency' ? agencyNavItems : clientNavItems;
   const currentTab = parentTab[activeTab] || activeTab;
   const user = useSessionUser();
-  const notifications = useNotifications();
+  const notifications = useNotifications(viewMode === 'agency');
   const [menuOpen, setMenuOpen] = React.useState(false);
   const [showNotifications, setShowNotifications] = React.useState(false);
   const notificationsRef = React.useRef<HTMLDivElement>(null);
@@ -176,7 +177,7 @@ export const Sidebar = ({ activeTab, setActiveTab, viewMode, onSearch }: Sidebar
         </nav>
 
         <div className="space-y-0.5 p-0.5 pt-3">
-          <div ref={notificationsRef} className="relative">
+          {viewMode === 'agency' && <div ref={notificationsRef} className="relative">
             <NavButton
               icon={Bell}
               label="Meldingen"
@@ -202,7 +203,7 @@ export const Sidebar = ({ activeTab, setActiveTab, viewMode, onSearch }: Sidebar
                 </div>
               </div>
             )}
-          </div>
+          </div>}
           <NavButton icon={Settings} label="Instellingen" active={activeTab === 'settings'} onClick={() => go('settings')} />
         </div>
 

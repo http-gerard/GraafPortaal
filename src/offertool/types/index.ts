@@ -163,6 +163,9 @@ export interface QuoteData {
   externalPartner?: boolean;
   intakeNotes?: string;
   presentationSlides?: any[];
+  /** Laatste keer dat de offerte gemaild is. */
+  sentAt?: string;
+  sentTo?: string;
   /** Zelf gemaakte presentatie (bv. in Claude); vervangt die van het portaal. */
   customPresentation?: CustomPresentationFile;
 }

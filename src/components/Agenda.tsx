@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { formatDate } from '../lib/utils';
+import { daysUntil, formatDate } from '../lib/utils';
 import { Calendar as CalendarIcon, Clock, MapPin, Search } from 'lucide-react';
 import { Card, Badge, Button } from './UI';
 import { Meeting } from '../types';
@@ -142,8 +142,14 @@ export const Agenda = () => {
     return matchesSearch;
   });
 
-  const upcomingMeetings = filteredMeetings.filter(m => m.status === 'Gepland');
-  const pastMeetings = filteredMeetings.filter(m => m.status === 'Voltooid');
+  const isPast = (m: Meeting) => (daysUntil(m.date) ?? 0) < 0;
+  const moment = (m: Meeting) => `${m.date || ''} ${m.time || ''}`;
+  const upcomingMeetings = filteredMeetings
+    .filter(m => m.status === 'Gepland' && !isPast(m))
+    .sort((a, b) => moment(a).localeCompare(moment(b)));
+  const pastMeetings = filteredMeetings
+    .filter(m => m.status === 'Voltooid' || (m.status === 'Gepland' && isPast(m)))
+    .sort((a, b) => moment(b).localeCompare(moment(a)));
 
   const renderMeetingList = (list: Meeting[]) => {
     if (list.length === 0) {
@@ -185,7 +191,7 @@ export const Agenda = () => {
                       {meeting.title}
                     </h3>
                     <Badge variant={meeting.status === 'Voltooid' ? 'healthy' : meeting.status === 'Gepland' ? 'default' : 'on-hold'}>
-                      {meeting.status}
+                      {meeting.status === 'Gepland' && isPast(meeting) ? 'Voorbij' : meeting.status}
                     </Badge>
                   </div>
                   

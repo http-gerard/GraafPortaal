@@ -21,11 +21,11 @@ import {
 import { Card, Badge, Button } from './UI';
 import { useDatabase } from '../contexts/DatabaseContext';
 import { supabase } from '../lib/supabase';
-import { cn, formatDate } from '../lib/utils';
+import { byDueDate, cn, daysUntil, formatDate } from '../lib/utils';
 import { TicketModal } from './TicketModal';
 import { SocialContentCalendar } from './SocialContentCalendar';
 import { TicketCreditAccount, fetchPortalState, formatCredits } from '../lib/portalApi';
-import { Ticket } from '../types';
+import { Task, Ticket } from '../types';
 
 interface ClientPortalProps {
   onViewProject?: (id: string) => void;
@@ -77,12 +77,40 @@ export const ClientPortal = ({ onViewProject, onViewAllProjects, clientId }: Cli
   const clientProjects = projects.filter(p => p.client === clientName);
   const clientProjectIds = clientProjects.map(p => p.id);
   const clientProjectNames = clientProjects.map(p => p.name);
-  const accountManager = teamMembers[0] || { name: 'Studio Graaf', avatar: '' };
   
   // Filter tasks for this client's projects (match by project name or id); internal tasks stay hidden
   const clientTasks = tasks.filter(
-    t => t.type === 'Extern' && (clientProjectNames.includes(t.project) || clientProjectIds.includes(t.project)) && t.status !== 'Afgerond' && t.status !== 'Klaar'
-  );
+    t => t.type === 'Extern' && (clientProjectNames.includes(t.project) || clientProjectIds.includes(t.project)) && t.status !== 'Klaar'
+  ).sort(byDueDate);
+  // Taken van het team horen niet bij "uw taken": de klant hoeft daar niets voor te doen
+  const isForClient = (t: Task) => !!t.assignee && !teamMembers.some(m => m.id === t.assignee!.id);
+  const ownTasks = clientTasks.filter(isForClient);
+  const studioTasks = clientTasks.filter(t => !isForClient(t));
+
+  const renderTask = (task: Task, own: boolean) => {
+    const overdue = own && (daysUntil(task.dueDate) ?? 0) < 0;
+    const project = clientProjects.find(p => p.name === task.project || p.id === task.project);
+    return (
+      <li key={task.id}>
+        <button
+          type="button"
+          disabled={!project}
+          onClick={() => project && onViewProject?.(project.id)}
+          className="flex w-full cursor-pointer items-center gap-4 px-4 py-3 text-left transition-colors duration-150 hover:bg-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink"
+        >
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-medium text-ink">{task.name}</span>
+            <span className="mt-0.5 block truncate text-xs text-ink-subtle">{task.project}</span>
+          </span>
+          <span className={cn('shrink-0 text-right text-xs tabular-nums', overdue ? 'font-medium text-danger' : 'text-ink-muted')}>
+            {own
+              ? task.dueDate ? `${overdue ? 'Te laat · ' : ''}${formatDate(task.dueDate)}` : 'Geen deadline'
+              : task.status === 'In Uitvoering' ? 'Mee bezig' : 'Gepland'}
+          </span>
+        </button>
+      </li>
+    );
+  };
 
   // Gérard krijgt een mail; mislukt die, dan staat het ticket nog altijd in het portaal
   const notifyTicket = (type: 'ticket_created' | 'ticket_updated', ticketData: any) =>
@@ -134,7 +162,7 @@ export const ClientPortal = ({ onViewProject, onViewAllProjects, clientId }: Cli
           id: data.id,
           client: clientName,
           status: 'Nieuw',
-          updatedAt: new Date().toLocaleDateString('nl-BE'),
+          updatedAt: new Date().toISOString(),
         };
         setTickets(prev => [ticket, ...prev]);
         refreshData();
@@ -152,21 +180,17 @@ export const ClientPortal = ({ onViewProject, onViewAllProjects, clientId }: Cli
     <div className="space-y-6">
       <header className="flex flex-col md:flex-row md:items-end justify-between gap-6">
         <div className="space-y-2">
-          <Badge variant="healthy" className="mb-2">Klantenportaal · Studio Graaf</Badge>
+          <Badge variant="healthy" className="mb-2">Klantenportaal</Badge>
           <h1 className="text-2xl font-semibold text-ink">
-            Welkom terug, <span className="text-ink">{clientName.split(' ')[0]}</span>.
+            {clientName}
           </h1>
           <p className="text-ink-muted max-w-xl text-sm">
-            Uw partnerportaal voor <span className="text-ink font-semibold">{clientName}</span>. Bekijk actieve projecten en beheer uw support tickets.
+            Hier volgt u uw projecten bij Studio Graaf en geeft u vragen of aanpassingen door.
           </p>
         </div>
         <div className="flex items-center gap-3 bg-white p-3.5 rounded-card border border-line min-w-[220px]">
           <div className="w-10 h-10 rounded-full bg-selected flex items-center justify-center overflow-hidden shrink-0">
-            {accountManager.avatar ? (
-              <img src={accountManager.avatar} alt={accountManager.name} className="w-full h-full object-cover" />
-            ) : (
-              <User size={20} className="text-ink" />
-            )}
+            <User size={20} className="text-ink" aria-hidden />
           </div>
           <div className="flex-1">
             <p className="text-xs font-semibold text-ink-subtle">Uw Aanspreekpunt</p>
@@ -279,72 +303,31 @@ export const ClientPortal = ({ onViewProject, onViewAllProjects, clientId }: Cli
             </div>
           </div>
 
-          {/* Tasks Section */}
-          <div className="space-y-6">
-            <h2 className="text-base font-semibold text-ink flex items-center gap-2">
-              <CheckCircle size={20} className="text-ink" />
-              Uw Openstaande Taken
-            </h2>
-            
+          <section className="space-y-4">
+            <div>
+              <h2 className="text-base font-semibold text-ink">Wat we van u nodig hebben</h2>
+              <p className="mt-1 text-xs text-ink-muted">Deze taken wachten op u.</p>
+            </div>
             <Card className="p-0 overflow-hidden">
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse table-fixed">
-                  <thead>
-                    <tr className="bg-canvas border-b border-line">
-                      <th className="w-1 px-0"></th>
-                      <th className="px-6 py-4 text-xs font-semibold text-ink">Taak</th>
-                      <th className="px-6 py-4 text-xs font-semibold text-ink">Deadline</th>
-                      <th className="px-6 py-4 text-xs font-semibold text-ink">Assignee</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-line bg-white">
-                    {clientTasks.map((task) => {
-                      const statusColor = 
-                        task.status === 'Te Doen' ? 'bg-danger' : 
-                        task.status === 'In Uitvoering' ? 'bg-warning' : 
-                        'bg-ink';
-
-                      return (
-                        <tr key={task.id} className="group hover:bg-hover transition-colors cursor-pointer">
-                          <td className={cn("w-1 p-0 transition-colors", statusColor)}></td>
-                          <td className="px-6 py-4 overflow-hidden">
-                            <div className="flex items-center gap-3 truncate">
-                              <CheckCircle size={16} className="flex-shrink-0 text-ink-subtle group-hover:text-ink transition-colors" />
-                              <div className="flex flex-col truncate">
-                                <span className="text-xs font-semibold text-ink truncate">{task.name}</span>
-                                {task.priority === 'Hoog' && (
-                                  <span className="text-xs font-semibold text-danger">Dringend</span>
-                                )}
-                              </div>
-                            </div>
-                          </td>
-                          <td className="px-6 py-4">
-                            <div className="flex items-center gap-2 text-xs font-semibold text-ink-muted">
-                              <Clock size={12} className="text-ink-subtle" />
-                              {task.dueDate ? formatDate(task.dueDate) : 'Geen deadline'}
-                            </div>
-                          </td>
-                          <td className="px-6 py-4">
-                            <div className="flex items-center gap-2">
-
-                              <span className="text-xs font-semibold text-ink-muted truncate">{(task.assignee?.name || 'Onbekend').split(' ')[0]}</span>
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                    {clientTasks.length === 0 && (
-                      <tr>
-                        <td colSpan={4} className="px-6 py-12 text-center text-ink-subtle text-xs">
-                          Geen openstaande taken gevonden.
-                        </td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
+              {ownTasks.length > 0 ? (
+                <ul className="divide-y divide-line">{ownTasks.map(t => renderTask(t, true))}</ul>
+              ) : (
+                <p className="px-4 py-6 text-center text-sm text-ink-muted">U hoeft op dit moment niets te doen.</p>
+              )}
             </Card>
-          </div>
+          </section>
+
+          {studioTasks.length > 0 && (
+            <section className="space-y-4">
+              <div>
+                <h2 className="text-base font-semibold text-ink">Waar Studio Graaf aan werkt</h2>
+                <p className="mt-1 text-xs text-ink-muted">Ter info: wij nemen deze taken voor onze rekening.</p>
+              </div>
+              <Card className="p-0 overflow-hidden">
+                <ul className="divide-y divide-line">{studioTasks.map(t => renderTask(t, false))}</ul>
+              </Card>
+            </section>
+          )}
         </div>
 
         {/* Sidebar / Support */}
@@ -422,7 +405,7 @@ export const ClientPortal = ({ onViewProject, onViewAllProjects, clientId }: Cli
                     </Badge>
                   </div>
                   <p className="text-xs font-semibold text-ink line-clamp-1">{ticket.title}</p>
-                  <p className="text-xs text-ink-subtle font-medium">Laatste update: {ticket.updatedAt}</p>
+                  <p className="text-xs text-ink-subtle font-medium">Laatste update: {formatDate(ticket.updatedAt || ticket.createdAt)}</p>
                 </div>
               ))}
               {tickets.length === 0 && (

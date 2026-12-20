@@ -20,9 +20,10 @@ interface SendEmailModalProps {
   onClose: () => void;
   quote: QuoteData;
   onShowToast?: (msg: string) => void;
+  onSent?: (to: string) => void;
 }
 
-export const SendEmailModal: React.FC<SendEmailModalProps> = ({ isOpen, onClose, quote, onShowToast }) => {
+export const SendEmailModal: React.FC<SendEmailModalProps> = ({ isOpen, onClose, quote, onShowToast, onSent }) => {
   const [to, setTo] = useState(quote.client?.email || '');
   const [subject, setSubject] = useState('');
   const [message, setMessage] = useState('');
@@ -33,9 +34,9 @@ export const SendEmailModal: React.FC<SendEmailModalProps> = ({ isOpen, onClose,
   const [signatures, setSignatures] = useState<MailSignature[]>(DEFAULT_SIGNATURES);
   const [signatureIdx, setSignatureIdx] = useState(0);
 
-  const fill = (text: string) =>
+  const fill = (text: string, contactName = quote.client?.contactPerson) =>
     fillTemplate(text, {
-      klantnaam: quote.client?.contactPerson || 'klant',
+      klantnaam: contactName || 'klant',
       bedrijfsnaam: quote.client?.companyName || 'klant',
       offerte_nummer: quote.quoteNumber || '',
       portaal_link: LINK_PLACEHOLDER,
@@ -51,34 +52,40 @@ export const SendEmailModal: React.FC<SendEmailModalProps> = ({ isOpen, onClose,
     setSuccess(false);
     setError('');
 
-    fetch('/api/settings')
-      .then((r) => r.json())
-      .then(({ settings }) => {
+    // Geen adres of naam op de offerte? Dan die van de klant in het portaal
+    const findContact = async () => {
+      if ((quote.client?.email && quote.client?.contactPerson) || !quote.client?.companyName) return null;
+      const { data } = await supabase
+        .from('client_contacts')
+        .select('name, email, clients!inner(name)')
+        .ilike('clients.name', quote.client.companyName)
+        .not('email', 'is', null)
+        .neq('email', '')
+        .order('created_at');
+      const list = data || [];
+      return list.find((c) => c.email.toLowerCase() === quote.client?.email?.toLowerCase()) || (quote.client?.email ? null : list[0]) || null;
+    };
+
+    Promise.all([
+      fetch('/api/settings').then((r) => r.json()).catch(() => ({})),
+      findContact().catch(() => null),
+    ])
+      .then(([{ settings }, contact]) => {
         if (cancelled) return;
+        const name = quote.client?.contactPerson || contact?.name;
+        if (contact?.email) setTo((current) => current || contact.email);
+        setMessage(fill(DEFAULT_QUOTE_BODY, name));
         const list = getSignatures(settings);
         setSignatures(list);
         const own = list.findIndex((s) => s.email === quote.salesRepresentative?.email);
         setSignatureIdx(Math.max(0, own));
         const template = settings?.graaf_email_templates?.quote_invite;
         // Het oude standaardonderwerp is vervangen; alleen een zelf gekozen onderwerp telt
-        if (template?.subject && !template.subject.startsWith('Jouw Offerte van Studio Graaf is klaar')) setSubject(fill(template.subject));
-        if (template?.body) setMessage(fill(template.body));
+        if (template?.subject && !template.subject.startsWith('Jouw Offerte van Studio Graaf is klaar')) setSubject(fill(template.subject, name));
+        if (template?.body) setMessage(fill(template.body, name));
       })
       .catch(console.error);
 
-    // Geen adres op de offerte? Dan dat van de klant in het portaal
-    if (!quote.client?.email && quote.client?.companyName) {
-      supabase
-        .from('client_contacts')
-        .select('email, clients!inner(name)')
-        .ilike('clients.name', quote.client.companyName)
-        .not('email', 'is', null)
-        .order('created_at')
-        .limit(1)
-        .then(({ data }) => {
-          if (!cancelled && data?.[0]?.email) setTo((current) => current || data[0].email);
-        });
-    }
     return () => {
       cancelled = true;
     };
@@ -109,6 +116,7 @@ export const SendEmailModal: React.FC<SendEmailModalProps> = ({ isOpen, onClose,
       const data = await response.json();
       if (data.success) {
         setSuccess(true);
+        onSent?.(to);
         if (onShowToast) onShowToast('E-mail succesvol verzonden!');
         setTimeout(() => {
           onClose();

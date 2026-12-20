@@ -492,7 +492,7 @@ export const SkillPresentationStudio: React.FC<SkillPresentationStudioProps> = (
                 <span className="text-xs font-semibold text-ink-muted">
                   {String(idx + 1).padStart(2, '0')} · {s.theme === 'dark' ? 'Donker' : 'Licht'}
                 </span>
-                <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                <div className="flex items-center gap-0.5 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
                   <button
                     onClick={(e) => { e.stopPropagation(); moveSlide(idx, -1); }}
                     className="p-0.5 hover:bg-line-strong rounded-control"

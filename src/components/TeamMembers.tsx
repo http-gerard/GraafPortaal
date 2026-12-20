@@ -113,7 +113,7 @@ export const TeamMembers = () => {
             key={member.id} 
             className="group hover:ring-2 hover:ring-ink/15 border-none p-6 relative overflow-hidden transition-colors duration-300"
           >
-            <div className="absolute top-0 right-0 p-6 opacity-0 group-hover:opacity-100 transition-opacity">
+            <div className="absolute top-0 right-0 p-6 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
               <button 
                 onClick={() => handleOpenEdit(member)}
                 className="p-2 hover:bg-hover rounded-control text-ink-subtle transition-colors"

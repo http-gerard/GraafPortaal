@@ -1,3 +1,4 @@
+import { MONEY } from '../utils/format';
 import React, { useState } from 'react';
 import {
   Sparkles,
@@ -85,8 +86,8 @@ export const AiMeetingNotesModal: React.FC<AiMeetingNotesModalProps> = ({
               website: c.website || '',
               vatNumber: c.vat_number || '',
               primaryContact: {
-                name: 'Contactpersoon (TBD)',
-                jobTitle: 'Onbekend',
+                name: '',
+                jobTitle: '',
                 email: c.emails && c.emails.length > 0 ? c.emails[0].email : '',
                 phone: c.telephones && c.telephones.length > 0 ? c.telephones[0].number : ''
               },
@@ -244,14 +245,14 @@ export const AiMeetingNotesModal: React.FC<AiMeetingNotesModalProps> = ({
             }
           : {
               companyName: generatedProposal.client?.companyName || 'Bedrijf BV',
-              contactPerson: generatedProposal.client?.contactPerson || 'Contactpersoon',
-              jobTitle: generatedProposal.client?.jobTitle || 'Zaakvoerder',
-              email: generatedProposal.client?.email || 'info@bedrijf.be',
-              phone: generatedProposal.client?.phone || '+32 400 00 00 00',
-              vatNumber: generatedProposal.client?.vatNumber || 'BE 0000.000.000',
-              address: 'Straat 1',
-              postalCode: '1000',
-              city: 'Stad',
+              contactPerson: generatedProposal.client?.contactPerson || '',
+              jobTitle: generatedProposal.client?.jobTitle || '',
+              email: generatedProposal.client?.email || '',
+              phone: generatedProposal.client?.phone || '',
+              vatNumber: generatedProposal.client?.vatNumber || '',
+              address: '',
+              postalCode: '',
+              city: '',
               country: 'België'
             })
       },
@@ -566,7 +567,7 @@ export const AiMeetingNotesModal: React.FC<AiMeetingNotesModalProps> = ({
                           <span className="text-xs text-ink-muted">{srv.code} • {srv.billingType === 'monthly' ? 'Maandelijks' : 'Eenmalig'}</span>
                         </div>
                         <span className="font-semibold tabular-nums text-ink shrink-0">
-                          € {(Number(srv.price) || 0).toLocaleString('nl-NL')} {srv.billingType === 'monthly' ? '/m' : ''}
+                          € {(Number(srv.price) || 0).toLocaleString('nl-BE', MONEY)} {srv.billingType === 'monthly' ? '/m' : ''}
                         </span>
                       </div>
                     ))}
@@ -581,11 +582,11 @@ export const AiMeetingNotesModal: React.FC<AiMeetingNotesModalProps> = ({
                   <div className="flex items-center gap-3">
                     <div className="text-right">
                       <span className="text-base font-semibold text-white tabular-nums">
-                        € {(Number(previewOneOffTotal) || 0).toLocaleString('nl-NL')} excl.
+                        € {(Number(previewOneOffTotal) || 0).toLocaleString('nl-BE', MONEY)} excl.
                       </span>
                       {previewMonthlyTotal > 0 && (
                         <span className="block text-xs font-semibold text-success">
-                          + € {(Number(previewMonthlyTotal) || 0).toLocaleString('nl-NL')}/mnd
+                          + € {(Number(previewMonthlyTotal) || 0).toLocaleString('nl-BE', MONEY)}/mnd
                         </span>
                       )}
                     </div>
